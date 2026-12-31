@@ -1,7 +1,6 @@
 plugins {
-    alias(libs.plugins.android)
+    alias(libs.plugins.android.application)
     alias(libs.plugins.compose)
-    alias(libs.plugins.serialization)
 }
 
 android {
@@ -14,8 +13,8 @@ android {
         applicationId = "app.overdub"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.0.1"
+        versionCode = 2
+        versionName = "0.1.0"
     }
 
     compileOptions {
@@ -24,24 +23,22 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    testOptions.unitTests.isIncludeAndroidResources = true
 }
 
 dependencies {
     coreLibraryDesugaring(libs.desugar)
-    implementation(libs.activity.compose)
+    implementation(project(":playback"))
+    implementation(project(":storage"))
+    implementation(project(":translation"))
+    implementation(project(":youtube"))
     implementation("bitrix.ui:bitrix-ui")
+    implementation(libs.activity.compose)
     implementation(libs.coroutines)
-    implementation(libs.extractor)
     implementation(libs.lifecycle.compose)
-    implementation(libs.lifecycle.viewmodel)
-    implementation(libs.media3.exoplayer)
-    implementation(libs.okhttp)
-    implementation(libs.protobuf)
-    testImplementation(libs.junit)
-}
-
-tasks.withType<Test>().configureEach {
-    // Ссылка для проверки на настоящих YouTube и Яндексе: ./gradlew test -Plive=https://youtu.be/...
-    providers.gradleProperty("live").orNull?.let { systemProperty("live", it) }
-    testLogging { showStandardStreams = true }
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.test)
+    testImplementation(libs.robolectric)
+    debugImplementation(platform(libs.compose.bom))
+    debugImplementation(libs.compose.test.manifest)
 }

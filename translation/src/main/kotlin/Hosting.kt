@@ -1,0 +1,107 @@
+package app.overdub.translation
+
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okio.BufferedSink
+import okio.source
+
+/** Временные файлообменники: Яндексу нужна прямая ссылка, а не файл. Запись там доступна всем, у кого есть ссылка. */
+@Serializable
+enum class Hosting(val title: String, internal val limit: Long) {
+    TmpFiles("tmpfiles.org (хранит час)", 100L * 1024 * 1024),
+    Lain("pomf.lain.la (срок неизвестен)", 1024L * 1024 * 1024),
+}
+
+class Uploader(http: OkHttpClient) {
+    private val http = http.newBuilder().callTimeout(1, TimeUnit.HOURS).writeTimeout(1, TimeUnit.MINUTES).readTimeout(1, TimeUnit.MINUTES)
+        // Запросам без имени программы pomf.lain.la отказывает.
+        .addInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("User-Agent", "overdub-android").build()) }
+        .build()
+
+    /** Возвращает прямую ссылку на [sound]. */
+    fun upload(sound: File, hosting: Hosting, onProgress: (Float) -> Unit): String {
+        if (sound.length() > hosting.limit) {
+            val (size, limit) = listOf(sound.length(), hosting.limit).map { it / 1024 / 1024 }
+            throw IOException("Звук занимает $size МБ, а ${hosting.title} принимает до $limit МБ; выбери другой хостинг")
+        }
+        // Имя нейтральное: название ролика наружу не уходит.
+        val body = Sending(sound, onProgress)
+        val form = MultipartBody.Builder().setType(MultipartBody.FORM)
+        val link = when (hosting) {
+            Hosting.TmpFiles -> {
+                form.addFormDataPart("expire", "3600").addFormDataPart("file", "audio.mp4", body)
+                val reply = send("https://tmpfiles.org/api/v1/upload", form.build())
+                val page = link(reply) { it.jsonObject["data"]!!.jsonObject["url"]!! }
+                directLink(text(Request.Builder().url(page).build())) ?: throw IOException("На странице tmpfiles.org нет ссылки на скачивание")
+            }
+            Hosting.Lain -> {
+                form.addFormDataPart("files[]", "audio.mp4", body)
+                link(send("https://pomf.lain.la/upload.php", form.build())) { it.jsonObject["files"]!!.jsonArray[0].jsonObject["url"]!! }
+            }
+        }
+        check(link)
+        return link
+    }
+
+    private fun send(address: String, form: RequestBody): String = text(Request.Builder().url(address).post(form).build())
+
+    private fun text(request: Request): String = http.newCall(request).execute().use { response ->
+        if (!response.isSuccessful) throw IOException("Хостинг отказал в загрузке (${response.code}), попробуй другой")
+        response.body.string()
+    }
+
+    /** Хостинги иногда отдают вместо файла страницу, и Яндекс тогда отвечает невнятным «видео недоступно». Ловим это заранее. */
+    private fun check(link: String) {
+        http.newCall(Request.Builder().url(link).header("Range", "bytes=0-99").build()).execute().use { response ->
+            if (!response.isSuccessful || response.body.contentType()?.type != "video") {
+                throw IOException("Хостинг не отдаёт файл по прямой ссылке, попробуй другой")
+            }
+        }
+    }
+}
+
+private fun link(reply: String, find: (JsonElement) -> JsonElement): String = try {
+    find(Json.parseToJsonElement(reply)).jsonPrimitive.content
+} catch (error: SerializationException) {
+    throw IOException("Хостинг ответил не в том формате, попробуй другой", error)
+} catch (error: RuntimeException) {
+    throw IOException("Хостинг не вернул ссылку, попробуй другой", error)
+}
+
+internal fun directLink(html: String): String? =
+    Regex("https://tmpfiles\\.org/dl/[^\"]+").find(html)?.value?.replace("&amp;", "&")
+
+/** Файл, который по дороге сообщает, какая его доля уже отправлена. */
+private class Sending(private val file: File, private val onProgress: (Float) -> Unit) : RequestBody() {
+    override fun contentType() = "video/mp4".toMediaType()
+
+    override fun contentLength() = file.length()
+
+    override fun writeTo(sink: BufferedSink) {
+        file.source().use { source ->
+            var sent = 0L
+            while (true) {
+                val count = source.read(sink.buffer, PIECE)
+                if (count == -1L) return
+                sink.emitCompleteSegments()
+                sent += count
+                onProgress(sent.toFloat() / file.length())
+            }
+        }
+    }
+}
+
+private const val PIECE = 256L * 1024

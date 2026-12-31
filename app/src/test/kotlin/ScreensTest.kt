@@ -1,0 +1,138 @@
+package app.overdub
+
+import android.graphics.Bitmap
+import android.os.Looper
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import app.overdub.engine.Engine
+import app.overdub.engine.Follow
+import app.overdub.engine.Import
+import app.overdub.engine.Item
+import app.overdub.engine.Page
+import app.overdub.engine.Progress
+import app.overdub.engine.Saving
+import app.overdub.engine.SignIn
+import app.overdub.engine.State
+import app.overdub.engine.Status
+import app.overdub.engine.Tab
+import app.overdub.engine.Watching
+import app.overdub.storage.Entry
+import app.overdub.storage.Place
+import app.overdub.storage.Prefs
+import app.overdub.storage.ProxyMode
+import app.overdub.storage.Source
+import app.overdub.translation.Login
+import app.overdub.ui.MainScreen
+import app.overdub.youtube.PlaylistLink
+import bitrix.ui.BitrixTheme
+import bitrix.ui.Motion
+import java.io.File
+import java.net.ServerSocket
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Рисует экраны на компьютере, без телефона. Картинки лежат в `app/build/screens`. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w393dp-h851dp-xhdpi", application = android.app.Application::class)
+class ScreensTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val engine by lazy { Engine(RuntimeEnvironment.getApplication()) }
+    private val options = Prefs().options
+
+    private fun done(id: Long, title: String, position: Double = 0.0) = Item(
+        id, Source.Link("https://youtu.be/$id"), status = Status.Done, options = options, place = Place(1, id.toInt()),
+        entry = Entry(id, Source.Link("https://youtu.be/$id"), title, options, 1_767_000_000_000 - id * 3_600_000, null, position = position),
+    )
+
+    private val items = listOf(
+        done(1, "Tears of Steel - Blender VFX Open Movie", position = 90.0),
+        done(2, "Sintel - Open Movie by Blender Foundation").let { it.copy(hasFile = true, entry = it.entry!!.copy(saved = "content://saved")) },
+        done(3, "Big Buck Bunny").copy(saving = Saving.Running(Progress("Скачиваю ролик", 0.42f))),
+        Item(4, Source.Link("https://youtu.be/4"), "Cosmos Laundromat", Status.Running(Progress("Яндекс переводит, осталось около 2 мин")), options = options, place = Place(1, 4)),
+        Item(5, Source.File("content://5", "Лекция 5.mp4"), status = Status.Failed("Нет связи с интернетом"), options = options, place = Place(1, 5)),
+    )
+
+    private fun draw(name: String, change: (State) -> State) {
+        engine.change(change)
+        compose.setContent { BitrixTheme(motion = Motion.Off) { Box(Modifier.testTag("screen")) { MainScreen(engine) } } }
+        val image = compose.onNodeWithTag("screen").captureToImage().asAndroidBitmap()
+        val file = File("build/screens/$name.png").apply { parentFile!!.mkdirs() }
+        file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test
+    fun translate() = draw("translate") { it }
+
+    @Test
+    fun chosen() {
+        engine.link.setTextAndPlaceCursorAtEnd("https://youtu.be/R6MlUcmOul8")
+        draw("chosen") { state -> state.copy(items = listOf("Первый ролик с довольно длинным названием", "Второй").mapIndexed { index, title -> Item(index.toLong(), Source.Link("$index"), title) }) }
+    }
+
+    @Test
+    fun playlist() = draw("playlist") { it.copy(import = Import.Ask("", PlaylistLink("", true)), prefs = it.prefs.copy(to = "en", voiceOver = false)) }
+
+    @Test
+    fun queue() = draw("queue") { it.copy(items = items, tab = Tab.Queue) }
+
+    @Test
+    fun history() = draw("history") { it.copy(items = items, tab = Tab.History) }
+
+    @Test
+    fun settings() = draw("settings") { it.copy(page = Page.Settings, signIn = SignIn(Login()), prefs = it.prefs.copy(proxy = ProxyMode.Custom)) }
+
+    @Test
+    fun player() = draw("player") { it.copy(items = items, watching = Watching(3, "Big Buck Bunny", follow = Follow.Soon(4, "Cosmos Laundromat", 4))) }
+
+    /** Отмена обрывает запрос, и ошибка сети при этом ничего не значит. */
+    @Test
+    fun `stopped translation goes back to the queue`() = ServerSocket(0).use { silent ->
+        engine.useProxy("127.0.0.1:${silent.localPort}", check = false)
+        engine.changePrefs { it.copy(proxy = ProxyMode.Custom) }
+        engine.link.setTextAndPlaceCursorAtEnd("https://youtu.be/R6MlUcmOul8")
+        engine.translate()
+        silent.accept().use {
+            assertTrue(engine.isBusy)
+            engine.pause()
+        }
+        compose.waitUntil(5000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            !engine.isBusy
+        }
+        assertEquals(Status.Queued, engine.state.value.queue.single().status)
+    }
+
+    @Test
+    fun `everything chosen goes to the queue once`() {
+        engine.pause()
+        engine.addFiles(listOf(Source.File("content://1", "Лекция.mp4"), Source.File("content://1", "Лекция.mp4"), Source.File("content://2", "Песня.mp3")))
+        compose.setContent { BitrixTheme(motion = Motion.Off) { MainScreen(engine) } }
+        // Без входа живые голоса не начнутся, поэтому ничего настоящего не запустится.
+        engine.changePrefs { it.copy(lively = true) }
+        compose.onNodeWithText("Войти в Яндекс для живых голосов").performClick()
+        assertEquals(Page.Settings, engine.state.value.page)
+        engine.open(null)
+        engine.translate()
+        compose.onNodeWithText("Готово 0 из 2").assertExists()
+        assertEquals(listOf(0, 1), engine.state.value.queue.map { it.place?.index })
+        assertEquals(2, engine.state.value.saved().orders.size)
+    }
+}

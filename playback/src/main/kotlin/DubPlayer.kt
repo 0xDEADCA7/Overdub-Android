@@ -1,0 +1,62 @@
+package app.overdub.playback
+
+import android.content.Context
+import android.net.Uri
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import java.io.Closeable
+import okhttp3.OkHttpClient
+
+/** Как брать ролик из сети: каким браузером назваться и сколько байт просить за раз. */
+class Web(val http: OkHttpClient, val agent: String, val part: Long)
+
+/**
+ * Ролик и озвучка поверх него. Обращаться только из главного потока.
+ *
+ * [tracks] это картинка и, если он отдельно, звук: адреса в сети или файлы на телефоне. Без [voice] играет только ролик.
+ */
+class DubPlayer(context: Context, web: Web, tracks: List<Uri>, private val voice: VoiceTrack?, from: Double) : Closeable {
+    val mixer = voice?.let(::Mixer)
+    val player: ExoPlayer = build(context, web, tracks).apply {
+        seekTo((from * 1000).toLong())
+        prepare()
+        play()
+    }
+
+    /** В секундах. Ноль, пока ролик не открылся. */
+    val duration get() = player.duration.takeIf { it != C.TIME_UNSET }?.div(1000.0) ?: 0.0
+    val position get() = player.currentPosition / 1000.0
+
+    @OptIn(UnstableApi::class)
+    private fun build(context: Context, web: Web, tracks: List<Uri>): ExoPlayer {
+        val renderers = object : DefaultRenderersFactory(context) {
+            override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =
+                DefaultAudioSink.Builder(context).setAudioProcessors(listOfNotNull(mixer?.let(::MixingProcessor)).toTypedArray()).build()
+        }
+        val network = PartsDataSource.Factory(OkHttpDataSource.Factory(web.http).setUserAgent(web.agent), web.part)
+        val sources = ProgressiveMediaSource.Factory(DefaultDataSource.Factory(context, network))
+        val sound = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
+        return ExoPlayer.Builder(context, renderers)
+            .setAudioAttributes(sound, true)
+            .setHandleAudioBecomingNoisy(true)
+            .build().apply {
+                setMediaSource(MergingMediaSource(*tracks.map { sources.createMediaSource(MediaItem.fromUri(it)) }.toTypedArray()))
+            }
+    }
+
+    override fun close() {
+        player.release()
+        voice?.close()
+    }
+}
