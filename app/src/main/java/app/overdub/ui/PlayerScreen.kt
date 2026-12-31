@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.Composable
@@ -23,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -84,7 +86,8 @@ fun PlayerScreen(dub: DubPlayer, onClose: () -> Unit) {
         Box(Modifier.fillMaxWidth().weight(1f).background(Color.Black), Alignment.Center) {
             AndroidView(
                 { SurfaceView(it).also(player::setVideoSurfaceView) },
-                Modifier.aspectRatio(shape).clickable(onClickLabel = "Пауза") { toggle() },
+                // Без обрезки SurfaceView стирает всё, что нарисовано вокруг него.
+                Modifier.aspectRatio(shape).clipToBounds().clickable(onClickLabel = "Пауза") { toggle() },
                 update = { it.keepScreenOn = playing },
             )
             val message = error ?: if (waiting) "Загружаю ролик…" else null
@@ -109,6 +112,7 @@ fun PlayerScreen(dub: DubPlayer, onClose: () -> Unit) {
                 Spacer(Modifier.weight(1f))
                 Button(if (playing) "Пауза" else "Играть", main = true, onClick = ::toggle)
             }
+            Spacer(Modifier.height(12.dp))
             Volume("Оригинал", dub.mixer.original) { dub.mixer.original = it }
             Volume("Перевод", dub.mixer.translation) { dub.mixer.translation = it }
             Volume("Оригинал под голосом", dub.mixer.ducked) { dub.mixer.ducked = it }
