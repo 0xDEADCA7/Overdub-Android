@@ -28,9 +28,8 @@ android {
 
 dependencies {
     coreLibraryDesugaring(libs.desugar)
-    implementation(platform(libs.compose.bom))
     implementation(libs.activity.compose)
-    implementation(libs.compose.foundation)
+    implementation("bitrix.ui:bitrix-ui")
     implementation(libs.coroutines)
     implementation(libs.extractor)
     implementation(libs.lifecycle.compose)

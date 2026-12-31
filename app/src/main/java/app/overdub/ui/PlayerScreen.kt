@@ -7,11 +7,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.Composable
@@ -28,17 +26,30 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import app.overdub.player.DubPlayer
+import bitrix.ui.Bitrix
+import bitrix.ui.Button
+import bitrix.ui.Card
+import bitrix.ui.Edge
+import bitrix.ui.Gap
+import bitrix.ui.Icon
+import bitrix.ui.IconButton
+import bitrix.ui.Kind
+import bitrix.ui.Slider
+import bitrix.ui.Spinner
+import bitrix.ui.Text
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 @Composable
 fun PlayerScreen(dub: DubPlayer, onClose: () -> Unit) {
+    val t = Bitrix.tokens
     val player = dub.player
     var playing by remember(dub) { mutableStateOf(player.playWhenReady) }
     var waiting by remember(dub) { mutableStateOf(true) }
@@ -82,10 +93,10 @@ fun PlayerScreen(dub: DubPlayer, onClose: () -> Unit) {
         if (playing) player.pause() else player.play()
     }
 
-    Column(Modifier.fillMaxSize().background(Look.background).systemBarsPadding()) {
-        Row(Modifier.padding(12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Button("Назад", onClick = onClose)
-            Label(dub.video.title, Look.text(16, FontWeight.SemiBold), lines = 2)
+    Column(Modifier.fillMaxSize().background(t.background).systemBarsPadding()) {
+        Row(Modifier.padding(horizontal = Edge, vertical = Gap), Arrangement.spacedBy(Gap), Alignment.CenterVertically) {
+            IconButton(Icon.Back, "Назад", onClose, filled = true)
+            Text(dub.video.title, weight = FontWeight.Medium, lines = 2)
         }
         Box(Modifier.fillMaxWidth().weight(1f).background(Color.Black), Alignment.Center) {
             AndroidView(
@@ -94,32 +105,29 @@ fun PlayerScreen(dub: DubPlayer, onClose: () -> Unit) {
                 Modifier.aspectRatio(shape).clipToBounds().clickable(onClickLabel = "Пауза") { toggle() },
                 update = { it.keepScreenOn = playing },
             )
-            val message = error ?: if (waiting) "Загружаю ролик…" else null
-            message?.let {
-                Label(
-                    it,
-                    Look.text(15, color = if (error == null) Look.ink else Look.error),
-                    Modifier.background(Color.Black.copy(alpha = 0.7f)).padding(16.dp),
-                    lines = 4,
-                )
+            val problem = error
+            if (problem != null) {
+                Text(problem, Modifier.background(Color.Black.copy(alpha = 0.7f)).padding(Edge), size = 14.sp, color = t.error, lines = 4)
+            } else if (waiting) {
+                Spinner("Загружаю ролик", size = 40.dp)
             }
         }
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+        Column(Modifier.padding(horizontal = Edge, vertical = Gap)) {
             val part = dragged ?: (position / duration)
             // Каждая перемотка заново открывает ролик, поэтому она одна, в конце движения.
-            Slider("Перемотка", part, onRelease = {
+            Slider(part, { dragged = it }, "Перемотка", onRelease = {
                 dragged?.let { position = it * duration; player.seekTo((position * 1000).toLong()) }
                 dragged = null
-            }) { dragged = it }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Label("${clock(part * duration)} / ${clock(duration)}", Look.text(15))
-                Spacer(Modifier.weight(1f))
-                Button(if (playing) "Пауза" else "Играть", main = true, onClick = ::toggle)
+            })
+            Row(Modifier.fillMaxWidth().padding(bottom = Gap), verticalAlignment = Alignment.CenterVertically) {
+                Text("${clock(part * duration)} / ${clock(duration)}", Modifier.weight(1f), size = 14.sp, color = t.muted)
+                Button(if (playing) "Пауза" else "Играть", ::toggle, kind = Kind.Main, height = 44.dp)
             }
-            Spacer(Modifier.height(12.dp))
-            Volume("Оригинал", dub.mixer.original) { dub.mixer.original = it }
-            Volume("Перевод", dub.mixer.translation) { dub.mixer.translation = it }
-            Volume("Оригинал под голосом", dub.mixer.ducked) { dub.mixer.ducked = it }
+            Card {
+                Volume("Оригинал", dub.mixer.original) { dub.mixer.original = it }
+                Volume("Перевод", dub.mixer.translation) { dub.mixer.translation = it }
+                Volume("Оригинал под голосом", dub.mixer.ducked) { dub.mixer.ducked = it }
+            }
         }
     }
 }
@@ -127,13 +135,12 @@ fun PlayerScreen(dub: DubPlayer, onClose: () -> Unit) {
 @Composable
 private fun Volume(name: String, initial: Float, onChange: (Float) -> Unit) {
     var value by remember { mutableFloatStateOf(initial) }
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-        Label(name, Look.text(15))
-        Label("${(value * 100).roundToInt()} %", Look.text(15, color = Look.muted))
-    }
-    Slider(name, value) {
-        value = it
-        onChange(it)
+    Column {
+        Row {
+            Text(name, Modifier.weight(1f), weight = FontWeight.Medium)
+            Text("${(value * 100).roundToInt()} %", size = 14.sp, color = Bitrix.tokens.muted)
+        }
+        Slider(value, { value = it; onChange(it) }, name)
     }
 }
 

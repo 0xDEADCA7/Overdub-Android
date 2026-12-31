@@ -5,8 +5,6 @@ media3 = "1.11.2"
 
 [libraries]
 activity-compose = "androidx.activity:activity-compose:1.13.1"
-compose-bom = "androidx.compose:compose-bom:2026.12.00"
-compose-foundation = { module = "androidx.compose.foundation:foundation" }
 coroutines = "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0"
 desugar = "com.android.tools:desugar_jdk_libs_nio:2.1.5"
 extractor = "com.github.TeamNewPipe:NewPipeExtractor:v0.27.3"

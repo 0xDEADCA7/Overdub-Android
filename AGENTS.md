@@ -2,6 +2,7 @@
 
 - Это пробная версия. Не добавляй того, о чём не просили, и не заводи абстракций на будущее.
 - Слои описаны в [ARCHITECTURE.md](ARCHITECTURE.md). `ui` не ходит в сеть, `translation` не использует классы Android.
+- Экраны собирай из компонентов [Bitrix UI Compose](https://github.com/0xDEADCA7/Bitrix-UI-Compose). Чего не хватает, добавляй туда, а не рисуй здесь.
 - `Yandex.kt` повторяет `yandex.rs` из версии для Windows. Байты запроса сверяет `YandexTest`.
 - YouTube отдаёт потоки быстро, только если просить их частями (`PART` в `Download.kt`). Часть выданных адресов отдаёт лишь начало файла, а дальше 403, поэтому `YouTube.open` проверяет их и берёт новые.
 - Перед коммитом: `./gradlew testDebugUnitTest assembleDebug lintDebug`. После правок в `youtube` или `translation` ещё и `LiveTest`.

@@ -1,6 +1,7 @@
 package app.overdub
 
 import android.app.Application
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.overdub.player.DubPlayer
@@ -27,6 +28,7 @@ import okhttp3.OkHttpClient
 import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 
 data class State(
+    /** Ссылка, которую переводят или переводили последней. К ней относится и [error]. */
     val link: String = "",
     val title: String? = null,
     /** Чем занят перевод. Пусто, если он не идёт. */
@@ -43,18 +45,19 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     private var work: Job? = null
     val state = known.asStateFlow()
 
+    /** Поле со ссылкой. */
+    val field = TextFieldState()
+
     init {
         // Остатки прошлого запуска, если его прервали.
         folder().listFiles()?.forEach(File::delete)
     }
 
-    fun edit(link: String) = known.update { it.copy(link = link, error = null) }
-
     fun translate() {
-        val link = known.value.link.trim()
+        val link = field.text.trim().toString()
         work?.cancel()
         work = viewModelScope.launch {
-            known.update { it.copy(title = null, stage = Stage.Opening, error = null) }
+            known.update { it.copy(link = link, title = null, stage = Stage.Opening, error = null) }
             try {
                 val video = runInterruptible(Dispatchers.IO) { youtube.open(link) }
                 known.update { it.copy(title = video.title) }

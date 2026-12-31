@@ -8,10 +8,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.overdub.ui.LinkScreen
 import app.overdub.ui.PlayerScreen
+import bitrix.ui.BitrixTheme
 
 class MainActivity : ComponentActivity() {
     private val model by viewModels<MainViewModel>()
@@ -23,11 +25,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             val state by model.state.collectAsStateWithLifecycle()
             val player = state.player
-            if (player == null) {
-                LinkScreen(state, model::edit, model::translate, model::cancel)
-            } else {
-                BackHandler(onBack = model::closePlayer)
-                PlayerScreen(player, model::closePlayer)
+            BitrixTheme {
+                if (player == null) {
+                    LinkScreen(state, model.field, model::translate, model::cancel)
+                } else {
+                    BackHandler(onBack = model::closePlayer)
+                    PlayerScreen(player, model::closePlayer)
+                }
             }
         }
     }
@@ -43,7 +47,7 @@ class MainActivity : ComponentActivity() {
         val link = text.split(Regex("\\s+")).firstOrNull { it.startsWith("http") } ?: return
         model.cancel()
         model.closePlayer()
-        model.edit(link)
+        model.field.setTextAndPlaceCursorAtEnd(link)
     }
 
     /** В этой версии плеер в фоне не играет. */

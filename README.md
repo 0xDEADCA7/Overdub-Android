@@ -16,7 +16,11 @@
 
 ## Сборка
 
-Нужны JDK 21 и Android SDK 37.1. Путь к SDK задаётся в `ANDROID_HOME`.
+Нужны JDK 21 и Android SDK 37.1. Путь к SDK задаётся в `ANDROID_HOME`. Рядом с проектом должна лежать библиотека компонентов:
+
+```sh
+git clone https://github.com/0xDEADCA7/Bitrix-UI-Compose
+```
 
 ```sh
 ./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk

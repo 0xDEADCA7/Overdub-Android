@@ -36,7 +36,7 @@ SOFTWARE.
 
 ## Geist
 
-The font comes with [Bitrix UI](https://github.com/0xDEADCA7/Bitrix-UI).
+The font comes with [Bitrix UI Compose](https://github.com/0xDEADCA7/Bitrix-UI-Compose), which is licensed under Apache 2.0.
 
 ```
 Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git)
