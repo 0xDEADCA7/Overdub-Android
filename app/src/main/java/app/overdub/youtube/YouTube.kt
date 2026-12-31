@@ -1,7 +1,9 @@
 package app.overdub.youtube
 
+import app.overdub.PART
 import java.io.IOException
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
@@ -20,13 +22,33 @@ data class Video(
     val sound: String?,
 )
 
-class YouTube(http: OkHttpClient) {
+class YouTube(private val http: OkHttpClient) {
     init {
         NewPipe.init(HttpDownloader(http))
     }
 
-    /** Узнаёт о ролике всё нужное. Вызывать не из главного потока. */
+    /**
+     * Узнаёт о ролике всё нужное. Вызывать не из главного потока.
+     *
+     * Примерно каждый четвёртый раз YouTube выдаёт адреса, по которым отдаёт только начало, а дальше отвечает 403.
+     * Ждать бесполезно, помогают новые адреса.
+     */
     fun open(link: String): Video {
+        repeat(ATTEMPTS) {
+            val video = find(link)
+            if (listOfNotNull(video.picture, video.sound).all(::serves)) return video
+        }
+        throw IOException("YouTube не отдаёт этот ролик целиком, попробуй позже")
+    }
+
+    /** Отдаёт ли YouTube больше, чем самое начало. Сами данные не скачивает. */
+    private fun serves(address: String): Boolean {
+        val request = Request.Builder().url(address).header("User-Agent", BROWSER).header("Range", "bytes=0-${PART - 1}").build()
+        val call = http.newCall(request)
+        return call.execute().use { response -> response.isSuccessful.also { call.cancel() } }
+    }
+
+    private fun find(link: String): Video {
         val info = StreamInfo.getInfo(ServiceList.YouTube, link)
         if (info.duration <= 0) throw IOException("Прямые эфиры не поддерживаются")
         // H.264 и AAC декодирует любой телефон.
@@ -55,6 +77,8 @@ private fun Stream.playable() = isUrl && deliveryMethod == DeliveryMethod.PROGRE
 /** У роликов с автоматическим дубляжом дорожек несколько, а переводить нужно ту, что записал автор. */
 private fun org.schabi.newpipe.extractor.stream.AudioStream.isOriginal() =
     audioTrackType == null || audioTrackType == org.schabi.newpipe.extractor.stream.AudioTrackType.ORIGINAL
+
+private const val ATTEMPTS = 6
 
 /** Экрану телефона больше ни к чему. */
 private const val MAX_SIDE = 1080

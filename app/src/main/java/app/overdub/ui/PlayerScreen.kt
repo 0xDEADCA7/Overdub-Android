@@ -51,7 +51,7 @@ fun PlayerScreen(dub: DubPlayer, onClose: () -> Unit) {
     DisposableEffect(dub) {
         val listener = object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) {
-                playing = player.playWhenReady && player.playbackState != Player.STATE_ENDED
+                playing = player.playWhenReady && player.playbackState in listOf(Player.STATE_BUFFERING, Player.STATE_READY)
                 waiting = player.playbackState == Player.STATE_BUFFERING
             }
 
@@ -60,7 +60,11 @@ fun PlayerScreen(dub: DubPlayer, onClose: () -> Unit) {
             }
 
             override fun onPlayerErrorChanged(problem: PlaybackException?) {
-                error = problem?.let { "Ролик не играет: ${it.cause?.message ?: it.errorCodeName}" }
+                error = when {
+                    problem == null -> null
+                    problem.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "YouTube перестал отдавать ролик. Вернись назад и открой его ещё раз"
+                    else -> "Ролик не играет: ${problem.cause?.message ?: problem.errorCodeName}"
+                }
             }
         }
         player.addListener(listener)
