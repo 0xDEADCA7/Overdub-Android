@@ -1,37 +1,58 @@
-# Архитектура
+# Architecture
 
-Один модуль Gradle, внутри него слои по пакетам. Стрелка значит «знает о».
+Five Gradle modules, one per task. An arrow means "knows about".
 
 ```mermaid
 flowchart TD
-    ui[ui: экраны на Compose] --> model[MainViewModel: состояние и порядок действий]
-    ui --> player
-    model --> youtube[youtube: ролик по ссылке]
-    model --> translation[translation: Яндекс и хостинг]
-    model --> player[player: ролик и озвучка вместе]
+    app[app: screens, queue, background work] --> playback[playback: player, mixing, saving]
+    app --> storage[storage: settings, queue, history, secrets]
+    app --> translation[translation: Yandex, hostings, subtitles, sign-in]
+    app --> youtube[youtube: videos, playlists, downloads]
+    storage --> translation
 ```
 
-| Пакет | За что отвечает | Чего не знает |
+| Module | Does | Does not know |
 | --- | --- | --- |
-| `ui` | Рисует состояние компонентами Bitrix UI Compose и передаёт нажатия | Сети и Яндекса |
-| `youtube` | NewPipeExtractor: название, длительность, адреса потоков | Перевода и экрана |
-| `translation` | Протокол Яндекса, ожидание, запасной путь через хостинг | Android: эти файлы проверяются на компьютере |
-| `player` | ExoPlayer и смешивание двух дорожек | Откуда взялась озвучка |
+| `app` | Decides what happens next and draws it with [Bitrix UI Compose](https://github.com/0xDEADCA7/Bitrix-UI-Compose) | The protocols of the sites |
+| `translation` | The Yandex protocol, waiting, uploading the sound, subtitles, sign-in | Android, it is plain Kotlin |
+| `youtube` | Titles, stream addresses, playlists, downloading in parts | Android and the translation |
+| `playback` | Plays a video with a voice over it, extracts and mixes sound into files | Where the video and the voice came from |
+| `storage` | Reads and writes JSON files, encrypts secrets | Screens and the network |
 
-## Порядок действий
+Sources lie right in `src/main/kotlin`, without folders for the common `app.overdub` package.
 
-1. `YouTube.open` узнаёт о ролике и выбирает картинку H.264 и звук AAC.
-2. `Translator.voice` просит Яндекс перевести страницу ролика. Если тот отказался, скачивает звук, кладёт его на tmpfiles.org и просит ещё раз.
-3. `VoiceTrack` разжимает озвучку в файл рядом. Слушать можно, не дожидаясь конца.
-4. `DubPlayer` играет ролик, а `MixingProcessor` подмешивает озвучку в его звук.
+## Inside `app`
 
-## Почему один плеер, а не два
+- `Engine` holds one `State` and changes it. It lives as long as the process, so the work goes on without a screen.
+- `Work` does one job from start to end: translates a record or saves a finished one. It knows nothing about the queue.
+- `Cinema` looks after the open player: the bookmark, fresh addresses and the next video.
+- `WorkService` keeps the process alive while `Engine` is busy. There is no logic in it.
+- `Network` is the only HTTP client, so the proxy applies to every request, the player included.
+- `ui` draws `State` and passes taps to `Engine`.
 
-Два плеера пришлось бы всё время подгонять друг под друга. Здесь озвучка подмешивается в звук ролика по его же месту: ExoPlayer сообщает, с какой секунды идёт звук, и `Mixer` берёт озвучку с той же секунды. Поэтому перемотка и паузы не могут их развести.
+## From a link to a dubbed video
 
-## Что решить до полной версии
+1. `YouTube.open` finds the video and takes the H.264 picture and the AAC sound.
+2. `Translator.voice` asks Yandex to translate the page. If Yandex refuses, or there is only a file, the sound goes to a hosting and Yandex gets a link to it.
+3. `VoiceTrack` unpacks the voice into a file. Listening can start before it is finished.
+4. `DubPlayer` plays the video, and `MixingProcessor` adds the voice to its sound.
+5. Saving uses the same `Mixer` inside Media3 Transformer. The picture is copied as it is.
 
-- Разжатая озвучка занимает около 300 МБ на час. Для длинных роликов её стоит разжимать кусками.
-- Для перевода и звука в фоне нужна служба Android (`MediaSessionService`).
-- Протокол Яндекса есть и здесь, и в версии для Windows. Менять нужно оба места.
-- Надписи пока только русские и лежат в коде. Перед вторым языком их нужно перенести в ресурсы.
+## Decisions
+
+**One player, not two.** Two players would have to be aligned all the time. Here the voice is taken by the position of the video, so seeking, pauses and speed cannot pull them apart.
+
+**Addresses are short-lived.** Yandex signs a voice for two hours, and YouTube ties its addresses to the current connection. An old record asks for the translation again, a changed network only needs new YouTube addresses.
+
+**The history is a JSON file.** A few hundred records do not need a database.
+
+**Subtitles lie in separate files**, so that the history stays small.
+
+## What is different from the desktop version
+
+- Only YouTube links open: yt-dlp does not run on Android.
+- A file is watched at once and saved on request, like a link. The desktop version always makes a file.
+- Playback stops when the app is minimized. Playing in the background needs `MediaSessionService`.
+- The unpacked voice takes about 300 MB per hour of video while the player is open.
+- The Yandex protocol exists here and in `yandex.rs`. When Yandex changes something, both need a fix.
+- The interface is only in Russian. The texts lie in the code and have to move to resources before a second language.

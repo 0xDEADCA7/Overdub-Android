@@ -1,12 +1,13 @@
-# Правила для ИИ-агентов
+# Rules for AI agents
 
-- Это пробная версия. Не добавляй того, о чём не просили, и не заводи абстракций на будущее.
-- Слои описаны в [ARCHITECTURE.md](ARCHITECTURE.md). `ui` не ходит в сеть, `translation` не использует классы Android.
-- Экраны собирай из компонентов [Bitrix UI Compose](https://github.com/0xDEADCA7/Bitrix-UI-Compose). Чего не хватает, добавляй туда, а не рисуй здесь.
-- `Yandex.kt` повторяет `yandex.rs` из версии для Windows. Байты запроса сверяет `YandexTest`.
-- YouTube отдаёт потоки быстро, только если просить их частями (`PART` в `Download.kt`). Часть выданных адресов отдаёт лишь начало файла, а дальше 403, поэтому `YouTube.open` проверяет их и берёт новые.
-- Перед коммитом: `./gradlew testDebugUnitTest assembleDebug lintDebug`. После правок в `youtube` или `translation` ещё и `LiveTest`.
-- Коммиты на английском, по Conventional Commits, один тип на коммит.
-- Комментарии на русском, коротко и о причинах.
-- Не печатай адреса потоков YouTube: в них IP-адрес пользователя.
-- Не проигрывай звук через динамики пользователя при проверке: сначала убавь громкость телефона, потом верни.
+- [ARCHITECTURE.md](ARCHITECTURE.md) describes the modules. `translation` and `youtube` must stay free of Android classes, `playback` must not know about sites.
+- The desktop version is the model for behavior and texts. Check it before inventing something.
+- Build screens from [Bitrix UI Compose](https://github.com/0xDEADCA7/Bitrix-UI-Compose). If a component is missing, add it there instead of drawing it here.
+- Change `State` only in `Engine` and `Cinema`, on the main thread. Every network request goes through `Network.http`, otherwise it would bypass the proxy.
+- `Yandex.kt` repeats `yandex.rs` of the desktop version. `YandexTest` compares the bytes of a request.
+- YouTube is fast only when asked for parts (`PART` in `Download.kt`). Some of its addresses serve only the beginning and then answer 403, so `YouTube.open` checks them and takes new ones.
+- Before a commit run `./gradlew testDebugUnitTest test assembleDebug lintDebug`, then look at the pictures in `app/build/screens`. After changes in `youtube` or `translation` also run `LiveTest`.
+- Commits and docs are in English, Conventional Commits, one type per commit. Comments in the code are in Russian, short and about the reasons.
+- Never print stream addresses of YouTube: they contain the IP address of the user. Never print the token.
+- Do not play sound through the speaker of the user's phone. Turn the volume down before a check and return it afterwards.
+- Keep file paths short: the limit on Windows is 260 characters.
