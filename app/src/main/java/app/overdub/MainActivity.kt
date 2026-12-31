@@ -41,6 +41,7 @@ class MainActivity : ComponentActivity() {
     private fun take(intent: Intent) {
         val text = intent.takeIf { it.action == Intent.ACTION_SEND }?.getStringExtra(Intent.EXTRA_TEXT) ?: return
         val link = text.split(Regex("\\s+")).firstOrNull { it.startsWith("http") } ?: return
+        model.cancel()
         model.closePlayer()
         model.edit(link)
     }

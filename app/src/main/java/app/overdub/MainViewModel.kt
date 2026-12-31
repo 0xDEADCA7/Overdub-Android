@@ -13,16 +13,18 @@ import app.overdub.youtube.Video
 import app.overdub.youtube.YouTube
 import java.io.File
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.net.UnknownHostException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import okhttp3.OkHttpClient
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 
 data class State(
     val link: String = "",
@@ -66,11 +68,9 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 )
                 known.update { it.copy(stage = Stage.Opening) }
                 open(video, voice)
-            } catch (error: CancellationException) {
-                known.update { it.copy(stage = null) }
-                throw error
             } catch (error: Exception) {
-                known.update { it.copy(stage = null, error = explain(error)) }
+                // Отмена прерывает запрос, и тогда ошибка сети ничего не значит.
+                known.update { it.copy(stage = null, error = if (isActive) explain(error) else null) }
             }
         }
     }
@@ -100,7 +100,9 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private fun explain(error: Exception): String = when (error) {
         is UnknownHostException -> "Нет связи с интернетом"
+        is InterruptedIOException -> "Сайт слишком долго не отвечает"
         is IOException -> error.message ?: "Нет связи с сайтом"
+        is ContentNotAvailableException -> "YouTube не отдаёт этот ролик: он удалён, закрыт или доступен не всем"
         else -> "YouTube не открыл ролик: ${error.message ?: error.javaClass.simpleName}"
     }
 }
