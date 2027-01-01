@@ -1,0 +1,52 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Overdub-Android
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: Overdub-Android
+      # The build looks for the components next to the project.
+      - uses: actions/checkout@v7
+        with:
+          repository: 0xDEADCA7/Bitrix-UI-Compose
+          ref: 525064ae35c8260caec0933a21b4a9e8480b0493
+          path: Bitrix-UI-Compose
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Check that the tag matches the version
+        run: grep -q "versionName = \"${GITHUB_REF_NAME#v}\"" app/build.gradle.kts
+      - run: ./gradlew testDebugUnitTest test
+      - name: Build
+        env:
+          KEY: ${{ secrets.OVERDUB_KEY }}
+          OVERDUB_KEY_PASSWORD: ${{ secrets.OVERDUB_KEY_PASSWORD }}
+        run: |
+          test -n "$KEY"
+          export OVERDUB_KEY="$RUNNER_TEMP/overdub.p12"
+          base64 -d <<< "$KEY" > "$OVERDUB_KEY"
+          ./gradlew :app:assembleRelease
+          mkdir dist
+          cp app/build/outputs/apk/release/app-release.apk dist/overdub.apk
+          rm "$OVERDUB_KEY"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v start="## [$version]" 'index($0, "## [") == 1 { found = index($0, start) == 1; next } found' CHANGELOG.md > notes.md
+          test -s notes.md
+          gh release create "$GITHUB_REF_NAME" dist/overdub.apk --title "Overdub for Android $version" --notes-file notes.md --verify-tag
