@@ -125,7 +125,11 @@ class ScreensTest {
     fun settings() = draw("settings") { it.copy(page = Page.Settings, signIn = SignIn(Login()), prefs = it.prefs.copy(proxy = ProxyMode.Custom)) }
 
     @Test
-    fun usual() = draw("usual") { it.copy(page = Page.Settings) }
+    fun `settings fit the screen`() {
+        draw("usual") { it.copy(page = Page.Settings) }
+        val range = compose.onNode(hasScrollAction()).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+        assertEquals(0f, range.maxValue())
+    }
 
     @Test
     fun `explains an own hosting`() {
@@ -138,7 +142,11 @@ class ScreensTest {
     }
 
     @Test
-    fun `own hosting`() = draw("hosting") { it.copy(page = Page.Settings, hostingAddress = "https://0x0.st", hostingCheck = Check.Done, update = Update.Found("0.3.0"), prefs = it.prefs.copy(hosting = Hosting.Own)) }
+    fun `own hosting`() {
+        draw("hosting") { it.copy(page = Page.Settings, hostingAddress = "https://0x0.st", hostingCheck = Check.Done, update = Update.Found("0.3.0"), prefs = it.prefs.copy(hosting = Hosting.Own)) }
+        compose.onNodeWithText("Свой хостинг").performClick()
+        save("hosting", compose.onNodeWithTag("screen"))
+    }
 
     @Test
     fun player() = draw("player") { it.copy(items = items, watching = Watching(3, "Big Buck Bunny", follow = Follow.Soon(4, "Cosmos Laundromat", 4))) }

@@ -71,6 +71,7 @@ private val STEPS = listOf(
     "На сайте хостинга найди страницу «API»",
     "Скопируй с неё команду загрузки файла, она начинается со слова curl",
     "Вставь команду в поле как есть и нажми «Проверить»",
+    "На главном экране выбери хостинг «Свой»",
 )
 
 private const val EXAMPLE = "curl -F \"reqtype=fileupload\" -F \"time=1h\" -F \"fileToUpload=@file.mp4\" https://litterbox.catbox.moe/resources/internals/api.php"
