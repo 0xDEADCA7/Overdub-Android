@@ -2,10 +2,11 @@ package app.overdub.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -25,9 +26,9 @@ import bitrix.ui.Edge
 import bitrix.ui.Kind
 import bitrix.ui.Text
 
-/** Объясняет, зачем нужен свой хостинг и как записать его адрес, см. [app.overdub.translation.OwnHosting]. */
+/** Объясняет, что писать в поле своего хостинга, см. [app.overdub.translation.OwnHosting]. */
 @Composable
-internal fun HostingHelp(onClose: () -> Unit) {
+internal fun HostingHelp(onExample: (String) -> Unit, onClose: () -> Unit) {
     // У окна своя плотность, без масштаба главного экрана.
     val density = LocalDensity.current
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
@@ -35,21 +36,29 @@ internal fun HostingHelp(onClose: () -> Unit) {
             Card(Modifier.padding(Edge)) {
                 Text("Свой хостинг", Modifier.semantics { heading() }, 20.sp, FontWeight.SemiBold)
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(16.dp)) {
-                    Part("Зачем он", "Яндекс берёт ролик по ссылке, а не файлом. Поэтому звук с телефона сначала загружается на хостинг. Открыть его там сможет любой, у кого есть ссылка.")
-                    Part("Какой подойдёт", "Тот, что принимает файлы через API и отвечает прямой ссылкой на сам файл, а не на страницу со скачиванием.")
-                    Part("Что написать", "Всё одной строкой, через пробел. Эти данные есть в описании API на сайте хостинга.\n1. Адрес загрузки с https\n2. Поля формы, если нужны: имя=значение\n3. Имя поля для файла, если это не file")
-                    Part("Пример", "https://litterbox.catbox.moe/resources/internals/api.php reqtype=fileupload time=1h fileToUpload")
-                    Text("Здесь time=1h значит, что файл удалится через час. Кнопка «Проверить» отправит маленький пробный файл.", size = 14.sp, color = Bitrix.tokens.muted, lines = 5)
+                    Text("Сюда Overdub загрузит звук, чтобы Яндекс смог его открыть.", color = Bitrix.tokens.muted, lines = 4)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        STEPS.forEachIndexed { index, step ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("${index + 1}", Modifier.width(10.dp), color = Bitrix.tokens.muted)
+                                Text(step, lines = 3)
+                            }
+                        }
+                    }
+                    Text("Имя файла в команде не меняй, Overdub подставит свой.", color = Bitrix.tokens.muted, lines = 3)
+                    Text("Нет своего? Подойдёт litterbox.catbox.moe, он удаляет файлы через час.", color = Bitrix.tokens.muted, lines = 4)
                 }
-                Button("Понятно", onClose, Modifier.padding(top = 8.dp).fillMaxWidth(), Kind.Main, 48.dp)
+                Button("Вставить команду litterbox", { onExample(EXAMPLE) }, Modifier.padding(top = 8.dp).fillMaxWidth(), height = 48.dp)
+                Button("Понятно", onClose, Modifier.fillMaxWidth(), Kind.Main, 48.dp)
             }
         }
     }
 }
 
-@Composable
-private fun Part(title: String, words: String) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    Text(title, weight = FontWeight.Medium)
-    // Пример длинный, его проще скопировать, чем набрать.
-    SelectionContainer { Text(words, size = 14.sp, color = Bitrix.tokens.muted, lines = 10) }
-}
+private val STEPS = listOf(
+    "Открой сайт хостинга и найди там раздел API",
+    "Скопируй команду, которая начинается с curl",
+    "Вставь её в поле и нажми «Проверить»",
+)
+
+private const val EXAMPLE = "curl -F \"reqtype=fileupload\" -F \"time=1h\" -F \"fileToUpload=@file.mp4\" https://litterbox.catbox.moe/resources/internals/api.php"

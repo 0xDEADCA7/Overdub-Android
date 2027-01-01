@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -160,7 +161,7 @@ private fun OwnHosting(engine: Engine, state: State) {
     Column(Modifier.padding(top = 8.dp, bottom = 16.dp), Arrangement.spacedBy(8.dp)) {
         Text("Свой хостинг", weight = FontWeight.Medium)
         BitrixTheme(t.copy(height = 46.dp)) {
-            Field(field, "Адрес загрузки", Modifier.fillMaxWidth(), keyboard = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri))
+            Field(field, "Команда curl", Modifier.fillMaxWidth(), keyboard = KeyboardOptions(autoCorrectEnabled = false))
         }
         val ready = known && state.hostingCheck != Check.Running
         var help by remember { mutableStateOf(false) }
@@ -168,10 +169,10 @@ private fun OwnHosting(engine: Engine, state: State) {
             Small("Проверить", if (ready) Kind.Alt else Kind.Off) { engine.useHosting(address, check = true) }
             Small("Как это?") { help = true }
         }
-        if (help) HostingHelp { help = false }
+        if (help) HostingHelp(onExample = { field.setTextAndPlaceCursorAtEnd(it); help = false }, onClose = { help = false })
         val check = state.hostingCheck.takeIf { address == state.hostingAddress } ?: Check.No
         val (words, color) = when {
-            !known && address.isNotEmpty() -> "Нужен адрес с https, а за ним через пробел поля формы, если они требуются" to t.muted
+            !known && address.isNotEmpty() -> "Нужна команда curl, которая отправляет файл на адрес с https" to t.muted
             check == Check.Running -> "Отправляю пробный файл" to t.muted
             check == Check.Done -> "Работает" to t.ink
             check is Check.Failed -> check.error to t.error

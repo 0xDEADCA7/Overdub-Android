@@ -132,8 +132,9 @@ class ScreensTest {
         draw("hosting empty") { it.copy(page = Page.Settings, prefs = it.prefs.copy(hosting = Hosting.Own)) }
         compose.onNodeWithText("Как это?").performClick()
         save("hosting help", compose.onNode(isDialog()))
-        compose.onNodeWithText("Понятно").performClick()
+        compose.onNodeWithText("Вставить команду litterbox").performClick()
         compose.onNode(isDialog()).assertDoesNotExist()
+        save("hosting example", compose.onNodeWithTag("screen"))
     }
 
     @Test

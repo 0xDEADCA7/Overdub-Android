@@ -30,20 +30,31 @@ enum class Hosting(val title: String, val term: String, internal val limit: Long
 }
 
 /**
- * Хостинг, который добавили сами: куда отправлять форму, в каком поле файл и что ещё в ней указать.
+ * Хостинг, который добавили сами. Записан командой curl, как в описании API почти любого хостинга:
+ * `curl -F "reqtype=fileupload" -F "fileToUpload=@cat.mp4" https://catbox.moe/user/api.php`.
  *
- * Пишется одной строкой через пробел: `https://catbox.moe/user/api.php reqtype=fileupload fileToUpload`.
- * Без имени поля файл лежит в `file`, так принято у большинства.
+ * Один адрес без команды тоже подходит, файл тогда уходит в поле `file`: так принято у большинства.
  */
-class OwnHosting(val address: String, val file: String, val extra: List<Pair<String, String>>) {
+class OwnHosting(val address: String, val file: String, val extra: List<Pair<String, String>>, val headers: List<Pair<String, String>>) {
     companion object {
         fun parse(text: String): OwnHosting? {
-            val words = text.trim().split(Regex("\\s+"))
-            val address = words[0].takeIf { it.startsWith("https://") }?.toHttpUrlOrNull() ?: return null
-            val (extra, files) = words.drop(1).partition { '=' in it }
-            if (files.size > 1) return null
-            return OwnHosting(address.toString(), files.firstOrNull() ?: "file", extra.map { it.substringBefore('=') to it.substringAfter('=') })
+            // Длинную команду переносят на новую строку обратной чертой.
+            val words = WORD.findAll(text.replace(Regex("\\\\\\s"), " ")).map { it.value.replace(Regex("[\"']"), "") }.toList()
+            val address = words.find { it.startsWith("https://") }?.toHttpUrlOrNull() ?: return null
+            val (files, extra) = words.after('F', "--form", "--form-string").map { it.cut('=') }.partition { it.second.startsWith("@") }
+            val file = if (words.size == 1) "file" else files.singleOrNull()?.first ?: return null
+            return OwnHosting(address.toString(), file, extra, words.after('H', "--header").map { it.cut(':') })
         }
+
+        /** Значения ключа [short]: он бывает отдельно, слитно со значением и вместе с другими, как в `-sF`. */
+        private fun List<String>.after(short: Char, vararg long: String) = mapIndexedNotNull { index, word ->
+            val value = if (word in long) "" else Regex("-\\w*?$short(.*)").matchEntire(word)?.groupValues?.get(1)
+            value?.ifEmpty { getOrNull(index + 1) }
+        }
+
+        private fun String.cut(by: Char) = substringBefore(by).trim() to substringAfter(by, "").trim()
+
+        private val WORD = Regex("(?:\"[^\"]*\"|'[^']*'|[^\\s\"'])+")
     }
 }
 
@@ -77,7 +88,7 @@ class Uploader(http: OkHttpClient) {
                 if (own == null) throw IOException("Укажи адрес своего хостинга в настройках")
                 own.extra.forEach { (name, value) -> form.addFormDataPart(name, value) }
                 form.addFormDataPart(own.file, "audio.mp4", body)
-                anyLink(send(own.address, form.build())) ?: throw IOException("Хостинг не вернул ссылку")
+                anyLink(send(own.address, form.build(), own.headers)) ?: throw IOException("Хостинг не вернул ссылку")
             }
         }
         check(link)
@@ -95,7 +106,8 @@ class Uploader(http: OkHttpClient) {
         }
     }
 
-    private fun send(address: String, form: RequestBody): String = text(Request.Builder().url(address).post(form).build())
+    private fun send(address: String, form: RequestBody, headers: List<Pair<String, String>> = emptyList()): String =
+        text(Request.Builder().url(address).post(form).apply { headers.forEach { (name, value) -> header(name, value) } }.build())
 
     private fun text(request: Request): String = http.newCall(request).execute().use { response ->
         if (!response.isSuccessful) throw IOException("Хостинг отказал в загрузке (${response.code}), попробуй другой")
