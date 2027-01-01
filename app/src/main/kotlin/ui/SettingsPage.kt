@@ -172,7 +172,7 @@ private fun OwnHosting(engine: Engine, state: State) {
         if (help) HostingHelp(onExample = { field.setTextAndPlaceCursorAtEnd(it); help = false }, onClose = { help = false })
         val check = state.hostingCheck.takeIf { address == state.hostingAddress } ?: Check.No
         val (words, color) = when {
-            !known && address.isNotEmpty() -> "Нужна команда curl, которая отправляет файл на адрес с https" to t.muted
+            !known && address.isNotEmpty() -> "Это не похоже на команду загрузки файла. Нажми «Как это?», там написано, где её взять" to t.muted
             check == Check.Running -> "Отправляю пробный файл" to t.muted
             check == Check.Done -> "Работает" to t.ink
             check is Check.Failed -> check.error to t.error

@@ -36,29 +36,41 @@ internal fun HostingHelp(onExample: (String) -> Unit, onClose: () -> Unit) {
             Card(Modifier.padding(Edge)) {
                 Text("Свой хостинг", Modifier.semantics { heading() }, 20.sp, FontWeight.SemiBold)
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(16.dp)) {
-                    Text("Сюда Overdub загрузит звук, чтобы Яндекс смог его открыть.", color = Bitrix.tokens.muted, lines = 4)
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Part("Зачем это") {
+                        Words("Чтобы перевести твой файл, Яндексу нужна ссылка на него. Поэтому Overdub загружает звук на сайт для файлов, то есть на хостинг. Здесь можно указать свой, если не подходят те, что в списке.")
+                    }
+                    Part("Как подключить") {
                         STEPS.forEachIndexed { index, step ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("${index + 1}", Modifier.width(10.dp), color = Bitrix.tokens.muted)
-                                Text(step, lines = 3)
+                                Words(step)
                             }
                         }
                     }
-                    Text("Имя файла в команде не меняй, Overdub подставит свой.", color = Bitrix.tokens.muted, lines = 3)
-                    Text("Нет своего? Подойдёт litterbox.catbox.moe, он удаляет файлы через час.", color = Bitrix.tokens.muted, lines = 4)
+                    Part("Не хочешь искать?") {
+                        Words("Нажми кнопку ниже, и в поле появится готовая команда для сайта litterbox. Загруженный звук он удалит через час.")
+                    }
                 }
-                Button("Вставить команду litterbox", { onExample(EXAMPLE) }, Modifier.padding(top = 8.dp).fillMaxWidth(), height = 48.dp)
+                Button("Вставить готовую команду", { onExample(EXAMPLE) }, Modifier.padding(top = 8.dp).fillMaxWidth(), height = 48.dp)
                 Button("Понятно", onClose, Modifier.fillMaxWidth(), Kind.Main, 48.dp)
             }
         }
     }
 }
 
+@Composable
+private fun Part(title: String, content: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Text(title, weight = FontWeight.Medium)
+    content()
+}
+
+@Composable
+private fun Words(text: String) = Text(text, color = Bitrix.tokens.muted, lines = 8)
+
 private val STEPS = listOf(
-    "Открой сайт хостинга и найди там раздел API",
-    "Скопируй команду, которая начинается с curl",
-    "Вставь её в поле и нажми «Проверить»",
+    "На сайте хостинга найди страницу «API»",
+    "Скопируй с неё команду загрузки файла, она начинается со слова curl",
+    "Вставь команду в поле как есть и нажми «Проверить»",
 )
 
 private const val EXAMPLE = "curl -F \"reqtype=fileupload\" -F \"time=1h\" -F \"fileToUpload=@file.mp4\" https://litterbox.catbox.moe/resources/internals/api.php"
