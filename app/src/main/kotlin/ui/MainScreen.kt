@@ -69,7 +69,9 @@ private fun Screen(engine: Engine) {
         if (watching != null) {
             PlayerScreen(engine, state, watching)
         } else {
-            Column(Modifier.systemBarsPadding().imePadding().widthIn(max = 640.dp).align(Alignment.TopCenter)) {
+            // Поле ссылки стоит вверху. Клавиатура его не закрывает, и сжимать ради неё весь перевод незачем.
+            val typing = if (state.page == null && state.tab == Tab.Translate) Modifier else Modifier.imePadding()
+            Column(Modifier.systemBarsPadding().then(typing).widthIn(max = 640.dp).align(Alignment.TopCenter)) {
                 Header(state, engine)
                 Box(Modifier.weight(1f)) {
                     when (state.page) {
