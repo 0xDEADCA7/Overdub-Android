@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
@@ -23,6 +24,27 @@ import okio.source
 enum class Hosting(val title: String, val term: String, internal val limit: Long) {
     TmpFiles("tmpfiles.org", "хранит час", 100L * 1024 * 1024),
     Lain("pomf.lain.la", "срок не указан", 1024L * 1024 * 1024),
+
+    /** Адрес у него в настройках, см. [OwnHosting]. */
+    Own("Свой", "из настроек", Long.MAX_VALUE),
+}
+
+/**
+ * Хостинг, который добавили сами: куда отправлять форму, в каком поле файл и что ещё в ней указать.
+ *
+ * Пишется одной строкой через пробел: `https://catbox.moe/user/api.php reqtype=fileupload fileToUpload`.
+ * Без имени поля файл лежит в `file`, так принято у большинства.
+ */
+class OwnHosting(val address: String, val file: String, val extra: List<Pair<String, String>>) {
+    companion object {
+        fun parse(text: String): OwnHosting? {
+            val words = text.trim().split(Regex("\\s+"))
+            val address = words[0].takeIf { it.startsWith("https://") }?.toHttpUrlOrNull() ?: return null
+            val (extra, files) = words.drop(1).partition { '=' in it }
+            if (files.size > 1) return null
+            return OwnHosting(address.toString(), files.firstOrNull() ?: "file", extra.map { it.substringBefore('=') to it.substringAfter('=') })
+        }
+    }
 }
 
 class Uploader(http: OkHttpClient) {
@@ -32,7 +54,7 @@ class Uploader(http: OkHttpClient) {
         .build()
 
     /** Возвращает прямую ссылку на [sound]. */
-    fun upload(sound: File, hosting: Hosting, onProgress: (Float) -> Unit): String {
+    fun upload(sound: File, hosting: Hosting, own: OwnHosting?, onProgress: (Float) -> Unit): String {
         if (sound.length() > hosting.limit) {
             val (size, limit) = listOf(sound.length(), hosting.limit).map { it / 1024 / 1024 }
             throw IOException("Звук занимает $size МБ, а ${hosting.title} принимает до $limit МБ; выбери другой хостинг")
@@ -51,9 +73,26 @@ class Uploader(http: OkHttpClient) {
                 form.addFormDataPart("files[]", "audio.mp4", body)
                 link(send("https://pomf.lain.la/upload.php", form.build())) { it.jsonObject["files"]!!.jsonArray[0].jsonObject["url"]!! }
             }
+            Hosting.Own -> {
+                if (own == null) throw IOException("Укажи адрес своего хостинга в настройках")
+                own.extra.forEach { (name, value) -> form.addFormDataPart(name, value) }
+                form.addFormDataPart(own.file, "audio.mp4", body)
+                anyLink(send(own.address, form.build())) ?: throw IOException("Хостинг не вернул ссылку")
+            }
         }
         check(link)
         return link
+    }
+
+    /** Отправляет на хостинг заголовок пустого ролика и смотрит, отдаёт ли он его обратно. */
+    fun test(own: OwnHosting) {
+        val file = File.createTempFile("test", ".mp4")
+        try {
+            file.writeBytes(byteArrayOf(0, 0, 0, 24) + "ftypmp42".toByteArray() + ByteArray(4) + "mp42isom".toByteArray())
+            upload(file, Hosting.Own, own) {}
+        } finally {
+            file.delete()
+        }
     }
 
     private fun send(address: String, form: RequestBody): String = text(Request.Builder().url(address).post(form).build())
@@ -79,6 +118,12 @@ private fun link(reply: String, find: (JsonElement) -> JsonElement): String = tr
     throw IOException("Хостинг ответил не в том формате, попробуй другой", error)
 } catch (error: RuntimeException) {
     throw IOException("Хостинг не вернул ссылку, попробуй другой", error)
+}
+
+/** Ссылка из ответа любого вида: простым текстом или внутри JSON. Ссылка на сам файл важнее ссылок на страницу и на удаление. */
+internal fun anyLink(reply: String): String? {
+    val links = Regex("https?://[^\\s\"'<>\\\\]+").findAll(reply.replace("\\/", "/")).map { it.value }.toList()
+    return links.find { it.endsWith(".mp4") } ?: links.firstOrNull()
 }
 
 internal fun directLink(html: String): String? =

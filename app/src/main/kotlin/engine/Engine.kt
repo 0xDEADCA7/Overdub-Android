@@ -19,6 +19,8 @@ import app.overdub.storage.Source
 import app.overdub.storage.Vault
 import app.overdub.translation.AuthRequired
 import app.overdub.translation.Login
+import app.overdub.translation.OwnHosting
+import app.overdub.translation.Uploader
 import app.overdub.youtube.PLAYLIST_LIMIT
 import app.overdub.youtube.PlaylistLink
 import app.overdub.youtube.YouTube
@@ -62,6 +64,7 @@ class Engine(internal val context: Context) {
     private val prefsFile = JsonFile(File(context.filesDir, "prefs.json"), Prefs.serializer(), Prefs())
     private val queueFile = JsonFile(File(context.filesDir, "queue.json"), Queue.serializer(), Queue())
     private val historyFile = JsonFile(File(context.filesDir, "history.json"), ListSerializer(Entry.serializer()), emptyList())
+    private val shared = Shared(context)
     private val disk = Dispatchers.IO.limitedParallelism(1)
 
     private val known = MutableStateFlow(load())
@@ -72,6 +75,7 @@ class Engine(internal val context: Context) {
     val toasts = Toasts()
     val cinema = Cinema(this)
     val news = News(context)
+    val updater = Updater(this)
 
     private val works = mutableMapOf<Long, Job>()
     private val renewals = mutableMapOf<Long, Job>()
@@ -84,6 +88,7 @@ class Engine(internal val context: Context) {
     init {
         val now = state.value
         network.follow(now.prefs.proxy, now.proxyAddress)
+        shared.sweep(now.items.map(Item::source))
         keep({ it.prefs }, prefsFile::write)
         keep(State::saved, queueFile::write)
         keep({ state -> state.items.mapNotNull(Item::entry) }, historyFile::write)
@@ -97,7 +102,7 @@ class Engine(internal val context: Context) {
             val status = it.error?.let(Status::Failed) ?: Status.Queued
             Item(Random.nextLong(), it.source, it.title, status, options = it.options, place = it.place)
         }
-        return State(prefsFile.read(), done + waiting, paused = queue.paused, account = vault.readAccount(), proxyAddress = vault.read(PROXY).orEmpty())
+        return State(prefsFile.read(), done + waiting, paused = queue.paused, account = vault.readAccount(), proxyAddress = vault.read(PROXY).orEmpty(), hostingAddress = vault.read(HOSTING).orEmpty())
     }
 
     /** Записывает часть состояния на диск, когда она меняется. */
@@ -133,6 +138,7 @@ class Engine(internal val context: Context) {
         news.forget()
         checkFiles()
         pump()
+        updater.keep()
     }
 
     /** Скачанные ролики могли удалить или перенести без нас. */
@@ -180,6 +186,23 @@ class Engine(internal val context: Context) {
         open(Tab.Translate)
     }
 
+    /** Файлы, которыми поделились из другого приложения. */
+    fun receive(files: List<Uri>) {
+        cinema.close()
+        open(Tab.Translate)
+        change { it.copy(import = Import.Loading(if (files.size > 1) "Копирую файлы" else "Копирую файл")) }
+        scope.launch {
+            try {
+                for (file in files) choose(runInterruptible(Dispatchers.IO) { shared.copy(file) })
+                change { it.copy(import = Import.No) }
+                submitImported()
+            } catch (error: Exception) {
+                submitImport = false
+                change { it.copy(import = Import.Failed("Файл не открылся: ${explain(error)}")) }
+            }
+        }
+    }
+
     /** Ответ на вопрос о ролике, открытом из плейлиста. */
     fun answer(asked: Import.Ask, whole: Boolean) {
         change { it.copy(import = Import.No) }
@@ -197,7 +220,7 @@ class Engine(internal val context: Context) {
     }
 
     private fun load(list: PlaylistLink) {
-        change { it.copy(import = Import.Loading) }
+        change { it.copy(import = Import.Loading("Открываю плейлист")) }
         scope.launch {
             try {
                 val found = runInterruptible(Dispatchers.IO) { youtube.playlist(list) }
@@ -220,13 +243,13 @@ class Engine(internal val context: Context) {
     /** Кнопка «Перевести»: берёт и ссылку, которую ещё не добавили. */
     fun translate() {
         if (isLink(link.text)) addLink()
-        submitImport = state.value.import is Import.Ask || state.value.import == Import.Loading
+        submitImport = state.value.import is Import.Ask || state.value.import is Import.Loading
         if (!submitImport) submit()
     }
 
     /** Завершает «Перевести», если кнопка ждала содержимого ссылки. */
     private fun submitImported(): Boolean {
-        val submit = submitImport && !state.value.needsLogin
+        val submit = submitImport && !state.value.needsLogin && !state.value.needsHosting
         submitImport = false
         if (submit) submit()
         return submit
@@ -299,7 +322,7 @@ class Engine(internal val context: Context) {
         val isNew = state.value.item(id)?.entry == null
         changeItem(id) { it.copy(status = Status.Running(Progress("Начинаю"))) }
         val status = try {
-            val done = work.translate(source, options, state.value.account?.token, { title -> changeItem(id) { it.copy(title = title) } }) { progress ->
+            val done = work.translate(source, options, state.value.account?.token, OwnHosting.parse(state.value.hostingAddress), { title -> changeItem(id) { it.copy(title = title) } }) { progress ->
                 changeItem(id) { it.copy(status = Status.Running(progress)) }
             }
             done.subtitles?.let { words -> withContext(disk) { subtitles(id).apply { parentFile?.mkdirs() }.writeText(words) } }
@@ -336,6 +359,7 @@ class Engine(internal val context: Context) {
     private fun hide(which: (Item) -> Boolean) {
         val gone = state.value.items.filter(which).map(Item::id).toSet()
         gone.forEach { works[it]?.cancel() }
+        state.value.items.filter { it.id in gone && it.entry == null }.forEach { shared.remove(it.source) }
         change { state ->
             state.copy(import = Import.No, items = state.items.filter { it.id !in gone || it.entry != null }.map { if (it.id in gone) it.copy(listed = false) else it })
         }
@@ -348,6 +372,7 @@ class Engine(internal val context: Context) {
         ids.forEach { id ->
             stop(id)
             subtitles(id).delete()
+            state.value.item(id)?.let { shared.remove(it.source) }
         }
         change { state -> state.copy(items = state.items.filter { it.id !in ids }) }
     }
@@ -474,6 +499,26 @@ class Engine(internal val context: Context) {
         }
     }
 
+    /** Берёт адрес из поля целиком, как и прокси. Проверка отправляет на хостинг крошечный файл. */
+    fun useHosting(address: String, check: Boolean) {
+        if (address != state.value.hostingAddress) {
+            change { it.copy(hostingAddress = address, hostingCheck = Check.No) }
+            scope.launch(disk) { runCatching { if (address.isEmpty()) vault.remove(HOSTING) else vault.write(HOSTING, address) } }
+        }
+        val own = OwnHosting.parse(address)
+        if (!check || own == null) return
+        change { it.copy(hostingCheck = Check.Running) }
+        scope.launch {
+            val result = try {
+                runInterruptible(Dispatchers.IO) { Uploader(network.http).test(own) }
+                Check.Done
+            } catch (error: Exception) {
+                Check.Failed(explain(error))
+            }
+            change { if (it.hostingAddress == address) it.copy(hostingCheck = result) else it }
+        }
+    }
+
     /** Папка для роликов из системного окна. Доступ к ней остаётся и после перезапуска. */
     fun useFolder(folder: Uri) {
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
@@ -489,3 +534,4 @@ internal suspend fun isCancelled() = !currentCoroutineContext().isActive
 fun isLink(text: CharSequence): Boolean = isVideoLink(text.toString()) || PlaylistLink.find(text.toString()) != null
 
 private const val PROXY = "proxy"
+private const val HOSTING = "hosting"

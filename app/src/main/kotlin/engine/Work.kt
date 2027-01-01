@@ -13,6 +13,7 @@ import app.overdub.storage.Prefs
 import app.overdub.storage.Source
 import app.overdub.storage.Stream
 import app.overdub.translation.Order
+import app.overdub.translation.OwnHosting
 import app.overdub.translation.Stage
 import app.overdub.translation.Translator
 import app.overdub.translation.Uploader
@@ -37,9 +38,9 @@ class Work(private val context: Context, private val network: Network, private v
         root.deleteRecursively()
     }
 
-    suspend fun translate(source: Source, options: Options, token: String?, onTitle: (String) -> Unit, onStage: (Progress) -> Unit): Translated =
+    suspend fun translate(source: Source, options: Options, token: String?, own: OwnHosting?, onTitle: (String) -> Unit, onStage: (Progress) -> Unit): Translated =
         inFolder { folder ->
-            val order = Order(options.from, options.to, options.hosting, token.takeIf { options.lively })
+            val order = Order(options.from, options.to, options.hosting, token.takeIf { options.lively }, own)
             val report = { stage: Stage -> onStage(Progress.of(stage)) }
             val sound = File(folder, "sound.mp4")
             val title: String

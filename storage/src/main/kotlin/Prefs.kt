@@ -20,6 +20,8 @@ data class Prefs(
     val ducked: Float = 0.35f,
     /** После конца ролика включать следующий из тех, что переводились вместе с ним. */
     val autoplay: Boolean = true,
+    /** Раз в день узнавать, не вышла ли новая версия. */
+    val updates: Boolean = true,
     // Последний выбор на вкладке «Перевод».
     val from: String = "auto",
     val to: String = "ru",

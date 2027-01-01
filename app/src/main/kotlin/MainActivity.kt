@@ -2,12 +2,14 @@ package app.overdub
 
 import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.Lifecycle
 import app.overdub.engine.Tab
 import app.overdub.ui.MainScreen
@@ -32,6 +34,12 @@ class MainActivity : ComponentActivity() {
 
     private fun take(intent: Intent) {
         if (intent.action == QUEUE) return engine.open(Tab.Queue)
+        val files = when (intent.action) {
+            Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+            Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+            else -> emptyList()
+        }
+        if (files.isNotEmpty()) return engine.receive(files)
         // YouTube может добавить к ссылке и название.
         val text = intent.takeIf { it.action == Intent.ACTION_SEND }?.getStringExtra(Intent.EXTRA_TEXT) ?: return
         text.split(Regex("\\s+")).firstOrNull { it.startsWith("http") }?.let(engine::receive)

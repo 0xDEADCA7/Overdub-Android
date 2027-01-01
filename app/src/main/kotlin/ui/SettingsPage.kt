@@ -23,17 +23,25 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.overdub.BuildConfig
 import app.overdub.ProxyAddress
+import app.overdub.engine.Check
 import app.overdub.engine.Engine
 import app.overdub.engine.ProxyCheck
 import app.overdub.engine.SignIn
 import app.overdub.engine.State
+import app.overdub.engine.Update
 import app.overdub.storage.PARALLEL
 import app.overdub.storage.ProxyMode
 import app.overdub.storage.QUALITIES
+import app.overdub.translation.Hosting
+import app.overdub.translation.OwnHosting
 import bitrix.ui.Bitrix
 import bitrix.ui.BitrixTheme
 import bitrix.ui.Button
@@ -51,26 +59,53 @@ import bitrix.ui.Text
 
 @Composable
 fun SettingsPage(engine: Engine, state: State) =
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Edge, 0.dp, Edge, Edge), Arrangement.spacedBy(8.dp)) {
-        Card { Account(engine, state) }
-        Card(rows = true) { Files(engine, state) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Edge, 0.dp, Edge, 8.dp), Arrangement.spacedBy(10.dp)) {
+        Group("Аккаунт") { Column(Modifier.padding(vertical = 16.dp), Arrangement.spacedBy(Bitrix.tokens.gap)) { Account(engine, state) } }
+        Group("Сеть") { Connection(engine, state) }
+        if (state.prefs.hosting == Hosting.Own) {
+            Group("Свой хостинг") { Column(Modifier.padding(vertical = 16.dp), Arrangement.spacedBy(8.dp)) { OwnHosting(engine, state) } }
+        }
+        Group("Перевод") { Parallel(engine, state) }
+        Group("Скачивание") { Files(engine, state) }
         state.diskError?.let { Text(it, size = 14.sp, color = Bitrix.tokens.error, lines = 4) }
-        Card(rows = true) { Playback(engine, state) }
+        Group("Плеер") {
+            Setting("Включать следующий ролик") {
+                Switch(state.prefs.autoplay, { on -> engine.changePrefs { it.copy(autoplay = on) } }, "Включать следующий ролик")
+            }
+        }
+        Group("Приложение") { Updates(engine, state) }
     }
 
 @Composable
-private fun Files(engine: Engine, state: State) {
-    val prefs = state.prefs
+private fun Group(title: String, rows: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Text(title, Modifier.padding(start = 24.dp).semantics { heading() }, 13.sp, FontWeight.Medium, Bitrix.tokens.muted)
+    Card(rows = true) { rows() }
+}
+
+@Composable
+private fun Connection(engine: Engine, state: State) {
+    val mode = state.prefs.proxy
     Setting("Прокси") {
         Dropdown(
             listOf("Как в Android", "Без прокси", "Свой"),
-            prefs.proxy.ordinal,
+            mode.ordinal,
             { index -> engine.changePrefs { it.copy(proxy = ProxyMode.entries[index]) } },
             "Прокси",
             Modifier.width(168.dp),
         )
     }
-    if (prefs.proxy == ProxyMode.Custom) Proxy(engine, state)
+    if (mode == ProxyMode.Custom) Proxy(engine, state)
+}
+
+@Composable
+private fun Parallel(engine: Engine, state: State) = Setting("Переводить одновременно") {
+    val counts = PARALLEL.toList()
+    Dropdown(counts.map(Int::toString), counts.indexOf(state.prefs.parallel).coerceAtLeast(0), { index -> engine.changePrefs { it.copy(parallel = counts[index]) } }, "Переводить одновременно", Modifier.width(84.dp))
+}
+
+@Composable
+private fun Files(engine: Engine, state: State) {
+    val prefs = state.prefs
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder -> folder?.let(engine::useFolder) }
     Setting("Папка") {
         Button(prefs.folder?.let(::folderName) ?: "Загрузки", { picker.launch(null) }, height = 40.dp)
@@ -78,17 +113,6 @@ private fun Files(engine: Engine, state: State) {
     Setting("Качество") {
         val chosen = QUALITIES.indexOf(prefs.quality).coerceAtLeast(0)
         Dropdown(QUALITIES.map { "${it}p" }, chosen, { index -> engine.changePrefs { it.copy(quality = QUALITIES[index]) } }, "Качество при скачивании", Modifier.width(124.dp))
-    }
-    Setting("Переводить одновременно") {
-        val counts = PARALLEL.toList()
-        Dropdown(counts.map(Int::toString), counts.indexOf(prefs.parallel).coerceAtLeast(0), { index -> engine.changePrefs { it.copy(parallel = counts[index]) } }, "Переводить одновременно", Modifier.width(84.dp))
-    }
-}
-
-@Composable
-private fun Playback(engine: Engine, state: State) {
-    Setting("Включать следующий ролик") {
-        Switch(state.prefs.autoplay, { on -> engine.changePrefs { it.copy(autoplay = on) } }, "Включать следующий ролик")
     }
 }
 
@@ -100,7 +124,7 @@ private fun Proxy(engine: Engine, state: State) {
     val known = ProxyAddress.parse(address) != null
     // Недописанный адрес не должен потеряться, когда со страницы уйдут.
     DisposableEffect(Unit) { onDispose { engine.useProxy(field.text.trim().toString(), check = false) } }
-    Column(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.padding(top = 8.dp, bottom = 16.dp), Arrangement.spacedBy(8.dp)) {
         BitrixTheme(t.copy(height = 46.dp)) {
             Field(field, "socks5://127.0.0.1:1080", Modifier.fillMaxWidth(), keyboard = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri))
         }
@@ -119,13 +143,60 @@ private fun Proxy(engine: Engine, state: State) {
     }
 }
 
+@Composable
+private fun OwnHosting(engine: Engine, state: State) {
+    val t = Bitrix.tokens
+    val field = rememberTextFieldState(state.hostingAddress)
+    val address = field.text.trim().toString()
+    val known = OwnHosting.parse(address) != null
+    DisposableEffect(Unit) { onDispose { engine.useHosting(field.text.trim().toString(), check = false) } }
+    BitrixTheme(t.copy(height = 46.dp)) {
+        Field(field, "Адрес загрузки", Modifier.fillMaxWidth(), keyboard = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri))
+    }
+    val ready = known && state.hostingCheck != Check.Running
+    Button("Проверить", { engine.useHosting(address, check = true) }, kind = if (ready) Kind.Alt else Kind.Off, height = 40.dp)
+    val check = state.hostingCheck.takeIf { address == state.hostingAddress } ?: Check.No
+    val (words, color) = when {
+        !known && address.isNotEmpty() -> "Нужен адрес с https, а за ним через пробел поля формы, если они требуются" to t.muted
+        check == Check.Running -> "Отправляю пробный файл" to t.muted
+        check == Check.Done -> "Работает" to t.ink
+        check is Check.Failed -> check.error to t.error
+        else -> "Например, https://litterbox.catbox.moe/resources/internals/api.php reqtype=fileupload time=1h fileToUpload" to t.muted
+    }
+    Text(words, size = 14.sp, color = color, lines = 5)
+}
+
+@Composable
+private fun Updates(engine: Engine, state: State) {
+    val update = state.update
+    val note = when (update) {
+        Update.Idle -> ""
+        Update.Checking -> "Проверяю"
+        Update.NoReleases -> "Релизов ещё нет"
+        Update.Latest -> "Последняя"
+        is Update.Found -> "Вышла ${update.version}"
+        is Update.Loading -> "Скачиваю ${update.version}: ${(update.part * 100).toInt()} %"
+        is Update.Failed -> update.error
+    }
+    Setting("Версия ${BuildConfig.VERSION_NAME}", note = note) {
+        when (update) {
+            is Update.Found -> Small("Обновить", Kind.Main) { engine.updater.install(update.version) }
+            Update.Checking, is Update.Loading -> Unit
+            else -> Small("Проверить") { engine.updater.check() }
+        }
+    }
+    Setting("Узнавать о новых версиях") {
+        Switch(state.prefs.updates, { on -> engine.changePrefs { it.copy(updates = on) } }, "Узнавать о новых версиях")
+    }
+}
+
 /** Портрет, имя и вход. Аккаунт нужен только живым голосам. */
 @Composable
 private fun Account(engine: Engine, state: State) {
     val t = Bitrix.tokens
     val context = LocalContext.current
     val account = state.account
-    val name = account?.login ?: "Аккаунт Яндекса"
+    val name = account?.login ?: "Яндекс"
     Row(horizontalArrangement = Arrangement.spacedBy(Gap), verticalAlignment = Alignment.CenterVertically) {
         Identity(
             name,

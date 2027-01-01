@@ -10,7 +10,9 @@ import app.overdub.storage.Queue
 import app.overdub.storage.Source
 import app.overdub.translation.Account
 import app.overdub.translation.Cues
+import app.overdub.translation.Hosting
 import app.overdub.translation.Login
+import app.overdub.translation.OwnHosting
 import app.overdub.translation.Stage
 import app.overdub.youtube.PlaylistLink
 
@@ -97,7 +99,9 @@ sealed interface Import {
 
     /** Ссылка на ролик внутри плейлиста: непонятно, что из них нужно. */
     data class Ask(val link: String, val playlist: PlaylistLink) : Import
-    data object Loading : Import
+
+    /** [words]: чем занято приложение. */
+    data class Loading(val words: String) : Import
     data class Done(val report: String) : Import
     data class Failed(val error: String) : Import
 }
@@ -141,6 +145,27 @@ sealed interface ProxyCheck {
     data class Failed(val error: String) : ProxyCheck
 }
 
+/** Проверка своего хостинга. */
+sealed interface Check {
+    data object No : Check
+    data object Running : Check
+    data object Done : Check
+    data class Failed(val error: String) : Check
+}
+
+/** Обновление самого приложения. */
+sealed interface Update {
+    data object Idle : Update
+    data object Checking : Update
+
+    /** Релизов ещё не было. */
+    data object NoReleases : Update
+    data object Latest : Update
+    data class Found(val version: String) : Update
+    data class Loading(val version: String, val part: Float) : Update
+    data class Failed(val error: String) : Update
+}
+
 data class State(
     val prefs: Prefs = Prefs(),
     val items: List<Item> = emptyList(),
@@ -154,6 +179,10 @@ data class State(
     val signInError: String? = null,
     val proxyAddress: String = "",
     val proxyCheck: ProxyCheck = ProxyCheck.No,
+    /** Адрес своего хостинга так, как его написали в настройках. */
+    val hostingAddress: String = "",
+    val hostingCheck: Check = Check.No,
+    val update: Update = Update.Idle,
     /** Почему очередь, история или настройки не сохранились. */
     val diskError: String? = null,
 ) {
@@ -163,6 +192,9 @@ data class State(
 
     /** Без входа живых голосов не будет. */
     val needsLogin get() = prefs.options.lively && account == null
+
+    /** Выбран свой хостинг, а адреса у него нет. */
+    val needsHosting get() = prefs.hosting == Hosting.Own && OwnHosting.parse(hostingAddress) == null
 
     fun item(id: Long) = items.find { it.id == id }
     fun saved() = Queue(paused, items.mapNotNull(Item::toOrder))

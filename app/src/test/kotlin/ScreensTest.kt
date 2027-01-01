@@ -24,7 +24,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import app.overdub.engine.Check
 import app.overdub.engine.Engine
+import app.overdub.engine.Update
 import app.overdub.engine.Follow
 import app.overdub.engine.Import
 import app.overdub.engine.Item
@@ -115,6 +117,12 @@ class ScreensTest {
 
     @Test
     fun settings() = draw("settings") { it.copy(page = Page.Settings, signIn = SignIn(Login()), prefs = it.prefs.copy(proxy = ProxyMode.Custom)) }
+
+    @Test
+    fun usual() = draw("usual") { it.copy(page = Page.Settings) }
+
+    @Test
+    fun `own hosting`() = draw("hosting") { it.copy(page = Page.Settings, hostingAddress = "https://0x0.st", hostingCheck = Check.Done, update = Update.Found("0.3.0"), prefs = it.prefs.copy(hosting = Hosting.Own)) }
 
     @Test
     fun player() = draw("player") { it.copy(items = items, watching = Watching(3, "Big Buck Bunny", follow = Follow.Soon(4, "Cosmos Laundromat", 4))) }

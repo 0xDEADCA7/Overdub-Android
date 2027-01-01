@@ -13,8 +13,22 @@ android {
         applicationId = "app.overdub"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = "0.1.0"
+        versionName = "0.2.0"
+        // 1.2.3 становится числом 10203: Android сравнивает версии по нему.
+        versionCode = versionName!!.split(".").fold(0) { code, part -> code * 100 + part.toInt() }
+    }
+    buildFeatures.buildConfig = true
+
+    // Ключ для релизов в проекте не лежит. Без него релиз собирается неподписанным.
+    val key = providers.environmentVariable("OVERDUB_KEY").orNull
+    if (key != null) {
+        signingConfigs.create("release") {
+            storeFile = file(key)
+            storePassword = providers.environmentVariable("OVERDUB_KEY_PASSWORD").get()
+            keyAlias = "overdub"
+            keyPassword = storePassword
+        }
+        buildTypes.getByName("release").signingConfig = signingConfigs.getByName("release")
     }
 
     compileOptions {

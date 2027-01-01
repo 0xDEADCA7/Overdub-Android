@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -44,6 +43,7 @@ import app.overdub.engine.Import
 import app.overdub.engine.Page
 import app.overdub.engine.State
 import app.overdub.engine.Tab
+import app.overdub.engine.describe
 import app.overdub.engine.isLink
 import app.overdub.storage.Source
 import app.overdub.translation.Hosting
@@ -101,7 +101,7 @@ private fun Files(engine: Engine, state: State, modifier: Modifier) {
     val chosen = state.chosen
     val import = state.import
     val report = (import as? Import.Done)?.report
-    if (import is Import.Ask || import == Import.Loading || import is Import.Failed || (chosen.isEmpty() && report != null)) {
+    if (import is Import.Ask || import is Import.Loading || import is Import.Failed || (chosen.isEmpty() && report != null)) {
         return Message(engine, import, modifier)
     }
     val (title, hint) = when (chosen.size) {
@@ -136,16 +136,16 @@ private fun Message(engine: Engine, import: Import, modifier: Modifier) {
                         BitrixTheme(t.copy(surface = t.border)) { Button("Ролик", { engine.answer(import, false) }, height = 38.dp) }
                     }
                 }
-                Import.Loading -> {
-                    Text("Открываю плейлист", size = 14.sp)
-                    TileProgress(null, "Открываю плейлист")
+                is Import.Loading -> {
+                    Text(import.words, size = 14.sp)
+                    TileProgress(null, import.words)
                 }
                 is Import.Done -> Text(import.report, size = 14.sp, color = t.muted, lines = 4)
                 is Import.Failed -> Text(import.error, size = 14.sp, color = t.error, lines = 4)
                 Import.No -> Unit
             }
         }
-        if (import != Import.Loading) IconButton(Icon.Close, "Убрать", engine::forgetImport, Modifier.align(Alignment.TopEnd).padding(8.dp))
+        if (import !is Import.Loading) IconButton(Icon.Close, "Убрать", engine::forgetImport, Modifier.align(Alignment.TopEnd).padding(8.dp))
     }
 }
 
@@ -233,8 +233,11 @@ private fun ActionButton(engine: Engine, state: State) {
     if (state.needsLogin) {
         return Button("Войти в Яндекс для живых голосов", { engine.open(Page.Settings) }, modifier, Kind.Main)
     }
+    if (state.needsHosting) {
+        return Button("Указать свой хостинг", { engine.open(Page.Settings) }, modifier, Kind.Main)
+    }
     val chosen = isLink(engine.link.text) || state.chosen.isNotEmpty()
-    val ready = chosen && state.prefs.from != state.prefs.to && state.import != Import.Loading
+    val ready = chosen && state.prefs.from != state.prefs.to && state.import !is Import.Loading
     Button("Перевести", {
         focus.clearFocus()
         engine.translate()
@@ -247,8 +250,7 @@ private fun ActionButton(engine: Engine, state: State) {
 /** Запоминает файл так, чтобы его можно было открыть и после перезапуска. */
 private fun keep(context: Context, file: Uri): Source.File {
     context.contentResolver.takePersistableUriPermission(file, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    val name = context.contentResolver.query(file, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
-    return Source.File(file.toString(), name ?: "Файл")
+    return Source.File(file.toString(), describe(context, file).first)
 }
 
 private fun String.shorten(limit: Int) = if (length <= limit) this else take(limit).trimEnd() + "…"

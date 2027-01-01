@@ -22,7 +22,7 @@ sealed interface Stage {
 }
 
 /** Что нужно от Яндекса. С [token] аккаунта озвучка будет живыми голосами. */
-class Order(val from: String, val to: String, val hosting: Hosting, val token: String?)
+class Order(val from: String, val to: String, val hosting: Hosting, val token: String?, val own: OwnHosting? = null)
 
 /** Готовая озвучка: адрес записи и ссылка, по которой Яндекс её сделал. */
 class Voice(val address: String, val link: String, val lively: Boolean)
@@ -44,7 +44,7 @@ class Translator(private val yandex: Yandex, private val uploader: Uploader) {
         var link = page
         var retried = false
         while (true) {
-            val asked = link ?: upload(sound(), order.hosting, onStage)
+            val asked = link ?: upload(sound(), order, onStage)
             link = null
             when (val reply = wait(asked, duration, order, token, onStage)) {
                 is Reply.Ready -> return Voice(reply.voice, asked, reply.lively)
@@ -80,9 +80,9 @@ class Translator(private val yandex: Yandex, private val uploader: Uploader) {
         }
     }
 
-    private suspend fun upload(sound: File, hosting: Hosting, onStage: (Stage) -> Unit): String {
+    private suspend fun upload(sound: File, order: Order, onStage: (Stage) -> Unit): String {
         onStage(Stage.Uploading(0f))
-        return runInterruptible(Dispatchers.IO) { uploader.upload(sound, hosting) { onStage(Stage.Uploading(it)) } }
+        return runInterruptible(Dispatchers.IO) { uploader.upload(sound, order.hosting, order.own) { onStage(Stage.Uploading(it)) } }
     }
 
     /** Спрашивает, пока Яндекс не ответит окончательно. */

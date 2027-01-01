@@ -5,6 +5,8 @@ import app.overdub.engine.Status
 import app.overdub.engine.bookmark
 import app.overdub.engine.fileName
 import app.overdub.engine.following
+import app.overdub.engine.isNewer
+import app.overdub.engine.tagged
 import app.overdub.storage.Entry
 import app.overdub.storage.Options
 import app.overdub.storage.Place
@@ -15,6 +17,7 @@ import java.io.IOException
 import java.net.Proxy
 import okhttp3.Request
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -77,5 +80,19 @@ class RulesTest {
         network.follow(ProxyMode.Custom, "oops")
         val error = assertThrows(IOException::class.java) { network.http.newCall(Request.Builder().url("http://127.0.0.1:1/").build()).execute() }
         assertTrue("прокси" in error.message!!)
+    }
+
+    @Test
+    fun `versions are compared as numbers`() {
+        assertTrue(isNewer("0.10.0", "0.9.9"))
+        assertTrue(isNewer("1.0.0", "0.99.0"))
+        for ((found, current) in listOf("0.2.0" to "0.2.0", "0.1.9" to "0.2.0", "1.0" to "0.2.0", "1.0.0-beta" to "0.2.0")) assertFalse(found, isNewer(found, current))
+    }
+
+    @Test
+    fun `release page tells the version`() {
+        val page = "https://github.com/0xDEADCA7/Overdub-Android/releases"
+        assertEquals("1.2.3", tagged("$page/tag/v1.2.3"))
+        for (other in listOf(page, "$page/tag/v1.2.3-beta", "$page/tag/1.2.3", "https://evil.example/releases/tag/v1.2.3")) assertEquals(other, null, tagged(other))
     }
 }
