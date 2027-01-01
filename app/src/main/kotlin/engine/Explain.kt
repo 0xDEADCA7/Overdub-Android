@@ -1,6 +1,7 @@
 package app.overdub.engine
 
 import app.overdub.SiteError
+import app.overdub.words.tr
 import java.io.EOFException
 import java.io.IOException
 import java.io.InterruptedIOException
@@ -18,29 +19,29 @@ fun explain(error: Throwable, step: String? = null): String {
     val lost = lost(error)
     return when {
         lost != null -> {
-            val place = if (step != null) "Связь оборвалась на шаге «$step». " else ""
+            val place = if (step != null) tr("Связь оборвалась на шаге «{}». ", step) else ""
             // Хостинг легко сменить, а другие сайты заменить нечем.
-            val advice = if (step?.startsWith(UPLOADING) == true) "Выбери другой хостинг или попробуй" else "Проверь интернет или попробуй"
-            "$place$lost. $advice с VPN, а если он включён, то без него"
+            val advice = if (step?.startsWith(tr(UPLOADING)) == true) tr("Выбери другой хостинг или попробуй с VPN, а если он включён, то без него") else tr("Проверь интернет или попробуй с VPN, а если он включён, то без него")
+            "$place$lost. $advice"
         }
-        error is IOException -> error.message ?: "Нет связи с сайтом"
-        error is ContentNotAvailableException -> "YouTube не отдаёт этот ролик: он удалён, закрыт или доступен не всем"
-        error is ExtractionException -> "YouTube не открыл ролик: ${error.message}"
-        error is SecurityException -> "Нет доступа к файлу, выбери его ещё раз"
-        else -> "Не получилось: ${error.message ?: error.javaClass.simpleName}"
+        error is IOException -> error.message ?: tr("Нет связи с сайтом")
+        error is ContentNotAvailableException -> tr("YouTube не отдаёт этот ролик: он удалён, закрыт или доступен не всем")
+        error is ExtractionException -> tr("YouTube не открыл ролик: {}", error.message)
+        error is SecurityException -> tr("Нет доступа к файлу, выбери его ещё раз")
+        else -> tr("Не получилось: {}", error.message ?: error.javaClass.simpleName)
     }
 }
 
 /** Что случилось со связью. Пусто, если дело не в ней. */
 private fun lost(error: Throwable): String? {
-    val site = (error as? SiteError)?.site?.let { "Сайт $it" } ?: "Сайт"
+    val site = (error as? SiteError)?.site?.let { tr("Сайт {}", it) } ?: tr("Сайт")
     return when (if (error is SiteError) error.cause else error) {
-        is UnknownHostException -> "$site не нашёлся"
-        is InterruptedIOException -> "$site слишком долго не отвечает"
-        is ConnectException -> "$site не принимает соединение"
-        is SSLException -> "$site не установил защищённое соединение"
+        is UnknownHostException -> tr("{} не нашёлся", site)
+        is InterruptedIOException -> tr("{} слишком долго не отвечает", site)
+        is ConnectException -> tr("{} не принимает соединение", site)
+        is SSLException -> tr("{} не установил защищённое соединение", site)
         // Остальное от самого запроса или обрыв посреди скачивания.
-        is SocketException, is EOFException, is ProtocolException, is StreamResetException -> "$site оборвал соединение"
-        else -> if (error is SiteError) "$site оборвал соединение" else null
+        is SocketException, is EOFException, is ProtocolException, is StreamResetException -> tr("{} оборвал соединение", site)
+        else -> if (error is SiteError) tr("{} оборвал соединение", site) else null
     }
 }

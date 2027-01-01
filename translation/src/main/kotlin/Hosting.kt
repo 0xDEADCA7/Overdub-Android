@@ -1,5 +1,6 @@
 package app.overdub.translation
 
+import app.overdub.words.tr
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -63,7 +64,7 @@ class Uploader(http: OkHttpClient) {
     fun upload(sound: File, hosting: Hosting, onProgress: (Float) -> Unit): String {
         if (sound.length() > hosting.limit) {
             val (size, limit) = listOf(sound.length(), hosting.limit).map { it / 1024 / 1024 }
-            throw IOException("Звук занимает $size МБ, а ${hosting.title} принимает до $limit МБ; выбери другой хостинг")
+            throw IOException(tr("Звук занимает {} МБ, а {} принимает до {} МБ; выбери другой хостинг", size, hosting.title, limit))
         }
         val form = MultipartBody.Builder().setType(MultipartBody.FORM)
         hosting.fields.forEach { form.addFormDataPart(it.name, it.value) }
@@ -71,10 +72,10 @@ class Uploader(http: OkHttpClient) {
         form.addFormDataPart(hosting.file, "audio.mp4", Sending(sound, onProgress))
         val request = Request.Builder().url(hosting.address).post(form.build())
         hosting.headers.forEach { request.header(it.name, it.value) }
-        val found = anyLink(text(request.build())) ?: throw IOException("Хостинг не вернул ссылку, попробуй другой")
+        val found = anyLink(text(request.build())) ?: throw IOException(tr("Хостинг не вернул ссылку, попробуй другой"))
         // tmpfiles.org отвечает ссылкой на страницу, а файл лежит по другой.
         val link = if (found.toHttpUrlOrNull()?.host != "tmpfiles.org") found else {
-            directLink(text(Request.Builder().url(found).build())) ?: throw IOException("На странице tmpfiles.org нет ссылки на скачивание")
+            directLink(text(Request.Builder().url(found).build())) ?: throw IOException(tr("На странице tmpfiles.org нет ссылки на скачивание"))
         }
         check(link)
         return link
@@ -92,7 +93,7 @@ class Uploader(http: OkHttpClient) {
     }
 
     private fun text(request: Request): String = http.newCall(request).execute().use { response ->
-        if (!response.isSuccessful) throw IOException("Хостинг отказал в загрузке (${response.code}), попробуй другой")
+        if (!response.isSuccessful) throw IOException(tr("Хостинг отказал в загрузке ({}), попробуй другой", response.code))
         response.body.string()
     }
 
@@ -101,7 +102,7 @@ class Uploader(http: OkHttpClient) {
         http.newCall(Request.Builder().url(link).header("Range", "bytes=0-99").build()).execute().use { response ->
             // Тип файла называют не все, но страница это всегда текст.
             if (!response.isSuccessful || response.body.contentType()?.type == "text") {
-                throw IOException("Хостинг не отдаёт файл по прямой ссылке, попробуй другой")
+                throw IOException(tr("Хостинг не отдаёт файл по прямой ссылке, попробуй другой"))
             }
         }
     }

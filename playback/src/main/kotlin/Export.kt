@@ -19,6 +19,7 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
+import app.overdub.words.tr
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
@@ -66,7 +67,7 @@ class Export(private val context: Context) {
                 }
 
                 override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
-                    done.completeExceptionally(IOException("Телефон не смог обработать файл: ${exportException.errorCodeName}", exportException))
+                    done.completeExceptionally(IOException(tr("Телефон не смог обработать файл: {}", exportException.errorCodeName), exportException))
                 }
             })
             .build()

@@ -15,6 +15,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":words"))
     api(libs.media3.exoplayer)
     api(libs.media3.okhttp)
     implementation(libs.coroutines)

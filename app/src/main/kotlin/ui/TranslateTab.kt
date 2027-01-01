@@ -50,6 +50,7 @@ import app.overdub.translation.Hosting
 import app.overdub.translation.SOURCE_LANGUAGES
 import app.overdub.translation.TARGET_LANGUAGES
 import app.overdub.translation.isLivelySupported
+import app.overdub.words.tr
 import bitrix.ui.Bitrix
 import bitrix.ui.BitrixTheme
 import bitrix.ui.Button
@@ -105,19 +106,19 @@ private fun Files(engine: Engine, state: State, modifier: Modifier) {
         return Message(engine, import, modifier)
     }
     val (title, hint) = when (chosen.size) {
-        0 -> "Выбери видео или аудио" to "Нажми, чтобы открыть файлы телефона"
-        1 -> chosen[0].name to "Нажми, чтобы добавить ещё"
-        else -> "Выбрано: ${chosen.size}" to "${chosen[0].name.shorten(28)} и ещё ${chosen.size - 1}"
+        0 -> tr("Выбери видео или аудио") to tr("Нажми, чтобы открыть файлы телефона")
+        1 -> chosen[0].name to tr("Нажми, чтобы добавить ещё")
+        else -> tr("Выбрано: {}", chosen.size) to tr("{} и ещё {}", chosen[0].name.shorten(28), chosen.size - 1)
     }
     val typed = engine.link.text
-    val wrong = "Пока открываются только ролики и плейлисты YouTube".takeIf { !isLink(typed) && typed.trim().startsWith("http") }
+    val wrong = tr("Пока открываются только ролики и плейлисты YouTube").takeIf { !isLink(typed) && typed.trim().startsWith("http") }
     Box(modifier) {
         DropZone(title, { picker.launch(arrayOf("video/*", "audio/*")) }, Modifier.fillMaxHeight(), wrong ?: report ?: hint)
         Row(Modifier.align(Alignment.TopEnd).padding(8.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
             if (chosen.size > 1) {
-                BitrixTheme(Bitrix.tokens.copy(surface = Bitrix.tokens.border)) { Button("Список", { engine.open(Page.Chosen) }, height = 38.dp) }
+                BitrixTheme(Bitrix.tokens.copy(surface = Bitrix.tokens.border)) { Button(tr("Список"), { engine.open(Page.Chosen) }, height = 38.dp) }
             }
-            if (chosen.isNotEmpty()) IconButton(Icon.Close, "Убрать", { engine.hideAll(Tab.Translate) })
+            if (chosen.isNotEmpty()) IconButton(Icon.Close, tr("Убрать"), { engine.hideAll(Tab.Translate) })
         }
     }
 }
@@ -130,10 +131,10 @@ private fun Message(engine: Engine, import: Import, modifier: Modifier) {
         Column(Modifier.align(Alignment.CenterStart).padding(start = 24.dp, top = 20.dp, end = 52.dp, bottom = 20.dp), Arrangement.spacedBy(t.gap)) {
             when (import) {
                 is Import.Ask -> {
-                    Text("Этот ролик открыт из плейлиста. Что добавить?", size = 14.sp, lines = 2)
+                    Text(tr("Этот ролик открыт из плейлиста. Что добавить?"), size = 14.sp, lines = 2)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button("Весь плейлист", { engine.answer(import, true) }, kind = Kind.Main, height = 38.dp)
-                        BitrixTheme(t.copy(surface = t.border)) { Button("Ролик", { engine.answer(import, false) }, height = 38.dp) }
+                        Button(tr("Весь плейлист"), { engine.answer(import, true) }, kind = Kind.Main, height = 38.dp)
+                        BitrixTheme(t.copy(surface = t.border)) { Button(tr("Ролик"), { engine.answer(import, false) }, height = 38.dp) }
                     }
                 }
                 is Import.Loading -> {
@@ -145,7 +146,7 @@ private fun Message(engine: Engine, import: Import, modifier: Modifier) {
                 Import.No -> Unit
             }
         }
-        if (import !is Import.Loading) IconButton(Icon.Close, "Убрать", engine::forgetImport, Modifier.align(Alignment.TopEnd).padding(8.dp))
+        if (import !is Import.Loading) IconButton(Icon.Close, tr("Убрать"), engine::forgetImport, Modifier.align(Alignment.TopEnd).padding(8.dp))
     }
 }
 
@@ -162,12 +163,12 @@ private fun LinkRow(engine: Engine) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Field(
                 engine.link,
-                "Ссылка на YouTube",
+                tr("Ссылка на YouTube"),
                 Modifier.weight(1f),
                 keyboard = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
                 onDone = { add() },
             )
-            Button("Добавить", ::add, kind = if (ready) Kind.Main else Kind.Off, height = 46.dp)
+            Button(tr("Добавить"), ::add, kind = if (ready) Kind.Main else Kind.Off, height = 46.dp)
         }
     }
 }
@@ -176,34 +177,34 @@ private fun LinkRow(engine: Engine) {
 private fun Settings(engine: Engine, state: State) = BitrixTheme(Bitrix.tokens.copy(height = 42.dp)) {
     val prefs = state.prefs
     val width = Modifier.fillMaxWidth()
-    Line("С языка") { Languages(SOURCE_LANGUAGES, prefs.from, "С языка", width) { code -> engine.changePrefs { it.copy(from = code) } } }
-    Line("На язык") { Languages(TARGET_LANGUAGES, prefs.to, "На язык", width) { code -> engine.changePrefs { it.copy(to = code) } } }
-    Line("Оригинал") {
-        Choice(listOf("Слышно", "Убрать"), if (prefs.voiceOver) 0 else 1, { choice -> engine.changePrefs { it.copy(voiceOver = choice == 0) } }, "Голос оригинала", width)
+    Line(tr("С языка")) { Languages(SOURCE_LANGUAGES, prefs.from, tr("С языка"), width) { code -> engine.changePrefs { it.copy(from = code) } } }
+    Line(tr("На язык")) { Languages(TARGET_LANGUAGES, prefs.to, tr("На язык"), width) { code -> engine.changePrefs { it.copy(to = code) } } }
+    Line(tr("Оригинал")) {
+        Choice(listOf(tr("Слышно"), tr("Убрать")), if (prefs.voiceOver) 0 else 1, { choice -> engine.changePrefs { it.copy(voiceOver = choice == 0) } }, tr("Голос оригинала"), width)
     }
     // Строка остаётся на месте, чтобы экран не прыгал под пальцем.
     if (prefs.voiceOver) {
         Volume(prefs.volume) { volume -> engine.changePrefs { it.copy(volume = volume) } }
     } else {
-        Line("Громкость") { Text("Без оригинала", width, color = Bitrix.tokens.muted) }
+        Line(tr("Громкость")) { Text(tr("Без оригинала"), width, color = Bitrix.tokens.muted) }
     }
-    Line("Голоса") {
+    Line(tr("Голоса")) {
         if (isLivelySupported(prefs.to)) {
-            Choice(listOf("Обычные", "Живые"), if (prefs.lively) 1 else 0, { choice -> engine.changePrefs { it.copy(lively = choice == 1) } }, "Голоса", width)
+            Choice(listOf(tr("Обычные"), tr("Живые")), if (prefs.lively) 1 else 0, { choice -> engine.changePrefs { it.copy(lively = choice == 1) } }, tr("Голоса"), width)
         } else {
-            Text("Только обычные", width, color = Bitrix.tokens.muted)
+            Text(tr("Только обычные"), width, color = Bitrix.tokens.muted)
         }
     }
-    Line("Субтитры") { Switch(prefs.subtitles, { on -> engine.changePrefs { it.copy(subtitles = on) } }, "Субтитры") }
-    Line("Хостинг", state.hosting.term) {
+    Line(tr("Субтитры")) { Switch(prefs.subtitles, { on -> engine.changePrefs { it.copy(subtitles = on) } }, tr("Субтитры")) }
+    Line(tr("Хостинг"), tr(state.hosting.term)) {
         val all = state.hostings
-        Dropdown(all.map(Hosting::title), all.indexOf(state.hosting), { index -> engine.changePrefs { it.copy(hosting = all[index].id) } }, "Хостинг", width)
+        Dropdown(all.map(Hosting::title), all.indexOf(state.hosting), { index -> engine.changePrefs { it.copy(hosting = all[index].id) } }, tr("Хостинг"), width)
     }
 }
 
 @Composable
 private fun Languages(all: List<Pair<String, String>>, code: String, label: String, modifier: Modifier, onPick: (String) -> Unit) =
-    Dropdown(all.map { it.second }, all.indexOfFirst { it.first == code }.coerceAtLeast(0), { onPick(all[it].first) }, label, modifier)
+    Dropdown(all.map { tr(it.second) }, all.indexOfFirst { it.first == code }.coerceAtLeast(0), { onPick(all[it].first) }, label, modifier)
 
 @Composable
 private fun Line(title: String, note: String = "", control: @Composable () -> Unit) =
@@ -218,9 +219,9 @@ private fun Line(title: String, note: String = "", control: @Composable () -> Un
 @Composable
 private fun Volume(value: Float, onChange: (Float) -> Unit) =
     Row(Modifier.fillMaxWidth().height(ROW), Arrangement.spacedBy(Gap), Alignment.CenterVertically) {
-        Text("Громкость", Modifier.width(NAMES), weight = FontWeight.Medium)
+        Text(tr("Громкость"), Modifier.width(NAMES), weight = FontWeight.Medium)
         // Дорожка начинается с отступа под ручку, сдвиг ставит её вровень с соседними строками.
-        Slider(value, onChange, "Громкость оригинала", Modifier.weight(1f).offset(x = (-12).dp), step = 0.01f)
+        Slider(value, onChange, tr("Громкость оригинала"), Modifier.weight(1f).offset(x = (-12).dp), step = 0.01f)
         Text("${(value * 100).roundToInt()} %", Modifier.width(40.dp), weight = FontWeight.Medium, align = TextAlign.End)
     }
 
@@ -232,11 +233,11 @@ private fun ActionButton(engine: Engine, state: State) {
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     val modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
     if (state.needsLogin) {
-        return Button("Войти в Яндекс для живых голосов", { engine.open(Page.Settings) }, modifier, Kind.Main)
+        return Button(tr("Войти в Яндекс для живых голосов"), { engine.open(Page.Settings) }, modifier, Kind.Main)
     }
     val chosen = isLink(engine.link.text) || state.chosen.isNotEmpty()
     val ready = chosen && state.prefs.from != state.prefs.to && state.import !is Import.Loading
-    Button("Перевести", {
+    Button(tr("Перевести"), {
         focus.clearFocus()
         engine.translate()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {

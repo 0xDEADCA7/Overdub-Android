@@ -18,6 +18,7 @@ import app.overdub.translation.Stage
 import app.overdub.translation.Translator
 import app.overdub.translation.Uploader
 import app.overdub.translation.Yandex
+import app.overdub.words.tr
 import app.overdub.youtube.YouTube
 import app.overdub.youtube.fetch
 import java.io.File
@@ -70,13 +71,13 @@ class Work(private val context: Context, private val network: Network, private v
                 }
             }
             val warnings = mutableListOf<String>()
-            if (options.lively && !voice.lively) warnings += "Живых голосов для этой записи нет, озвучено обычными"
+            if (options.lively && !voice.lively) warnings += tr("Живых голосов для этой записи нет, озвучено обычными")
             val subtitles = if (options.subtitles) {
                 try {
                     translator.subtitles(voice.link, order, report)
                 } catch (error: Exception) {
                     if (isCancelled()) throw error
-                    warnings += "Без субтитров: ${explain(error)}"
+                    warnings += tr("Без субтитров: {}", explain(error))
                     null
                 }
             } else {
@@ -93,7 +94,7 @@ class Work(private val context: Context, private val network: Network, private v
 
     /** Сохраняет ролик с уже сведённым звуком в папку из настроек и возвращает его адрес. */
     suspend fun save(entry: Entry, stream: Stream, subtitles: String?, prefs: Prefs, onStage: (Progress) -> Unit): Uri = inFolder { folder ->
-        val downloading = { part: Float -> onStage(Progress("Скачиваю ролик", part)) }
+        val downloading = { part: Float -> onStage(Progress(tr("Скачиваю ролик"), part)) }
         downloading(0f)
         val picture: Uri?
         val sound: Uri
@@ -118,12 +119,12 @@ class Work(private val context: Context, private val network: Network, private v
         val result = File(folder, "result.mp4")
         val voice = VoiceTrack(File(folder, "voice.mp3").also { download(stream.voice, it) {} }, File(folder, "voice.pcm"))
         voice.use {
-            runInterruptible(Dispatchers.IO) { voice.decode { onStage(Progress("Готовлю озвучку", it)) } }
-            onStage(Progress("Свожу звук", 0f))
+            runInterruptible(Dispatchers.IO) { voice.decode { onStage(Progress(tr("Готовлю озвучку"), it)) } }
+            onStage(Progress(tr("Свожу звук"), 0f))
             val mixer = Mixer(voice)
             mixer.original = entry.options.volume
             mixer.ducked = prefs.ducked
-            export.video(picture, sound, mixer, result) { onStage(Progress("Свожу звук", it)) }
+            export.video(picture, sound, mixer, result) { onStage(Progress(tr("Свожу звук"), it)) }
         }
         val name = "${fileName(entry.title.substringBeforeLast(".").takeIf { entry.source is Source.File } ?: entry.title)}.${entry.options.to}"
         runInterruptible(Dispatchers.IO) {
@@ -142,7 +143,7 @@ class Work(private val context: Context, private val network: Network, private v
 
     private suspend fun <T> inFolder(work: suspend (File) -> T): T {
         val folder = File(root, "job-${System.nanoTime()}")
-        if (!folder.mkdirs()) throw IOException("На телефоне не хватает места")
+        if (!folder.mkdirs()) throw IOException(tr("На телефоне не хватает места"))
         try {
             return work(folder)
         } finally {
@@ -156,7 +157,7 @@ internal fun fileName(title: String): String = title
     .map { if (it.isISOControl() || it in "<>:\"/\\|?*") ' ' else it }.joinToString("")
     .split(' ').filter(String::isNotEmpty).joinToString(" ")
     .take(100).trim(' ', '.')
-    .ifEmpty { "Ролик" }
+    .ifEmpty { tr("Ролик") }
 
 /** Какую часть скачивания занимает картинка, остальное звук. */
 private const val PICTURE = 0.93f

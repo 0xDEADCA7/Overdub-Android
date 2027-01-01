@@ -1,5 +1,6 @@
 package app.overdub.youtube
 
+import app.overdub.words.tr
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.schabi.newpipe.extractor.downloader.Downloader
@@ -19,7 +20,7 @@ internal class HttpDownloader(private val http: OkHttpClient) : Downloader() {
             values.forEach { builder.addHeader(name, it) }
         }
         return http.newCall(builder.build()).execute().use { response ->
-            if (response.code == 429) throw ReCaptchaException("YouTube просит подтвердить, что ты не робот", request.url())
+            if (response.code == 429) throw ReCaptchaException(tr("YouTube просит подтвердить, что ты не робот"), request.url())
             Response(
                 response.code,
                 response.message,

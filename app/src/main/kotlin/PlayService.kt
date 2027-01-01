@@ -13,6 +13,7 @@ import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import app.overdub.words.tr
 import okhttp3.OkHttpClient
 
 /** Держит приложение живым, пока ролик играет в фоне, и показывает управление им. Сам плеер живёт в `Cinema`. */
@@ -62,8 +63,8 @@ class Remote(private val context: Context, http: OkHttpClient) {
                 .setBitmapLoader(covers)
                 .setMediaButtonPreferences(
                     listOf(
-                        button(CommandButton.ICON_SKIP_BACK_10, Player.COMMAND_SEEK_BACK, "Назад на 10 секунд"),
-                        button(CommandButton.ICON_SKIP_FORWARD_10, Player.COMMAND_SEEK_FORWARD, "Вперёд на 10 секунд"),
+                        button(CommandButton.ICON_SKIP_BACK_10, Player.COMMAND_SEEK_BACK, tr("Назад на 10 секунд")),
+                        button(CommandButton.ICON_SKIP_FORWARD_10, Player.COMMAND_SEEK_FORWARD, tr("Вперёд на 10 секунд")),
                     ),
                 )
                 .build()

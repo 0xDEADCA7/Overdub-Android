@@ -42,6 +42,7 @@ import app.overdub.engine.Tab
 import app.overdub.storage.Entry
 import app.overdub.storage.Source
 import app.overdub.translation.TARGET_LANGUAGES
+import app.overdub.words.tr
 import bitrix.ui.Bitrix
 import bitrix.ui.Button
 import bitrix.ui.Card
@@ -62,25 +63,25 @@ private val Warn = Color(0xFFF0C36E)
 
 @Composable
 fun ChosenPage(engine: Engine, state: State) = Records {
-    item { Summary("Выбрано: ${state.chosen.size}") { Small("Убрать все") { engine.hideAll(Tab.Translate) } } }
+    item { Summary(tr("Выбрано: {}", state.chosen.size)) { Small(tr("Убрать все")) { engine.hideAll(Tab.Translate) } } }
     cards(state.chosen, Tab.Translate, engine, state)
 }
 
 @Composable
 fun QueueTab(engine: Engine, state: State) {
     val queue = state.queue
-    if (queue.isEmpty()) return Empty("Очередь пуста", "Здесь появится то, что ты отправишь на перевод.", Icon.Plus)
+    if (queue.isEmpty()) return Empty(tr("Очередь пуста"), tr("Здесь появится то, что ты отправишь на перевод."), Icon.Plus)
     val failed = queue.count(Item::hasFailed)
     val pending = queue.any(Item::isPending)
     Records {
         problem(state)
         item {
-            Summary("Готово ${queue.count { it.entry != null }} из ${queue.size}" + if (failed > 0) ", с ошибкой $failed" else "") {
+            Summary(tr("Готово {} из {}", queue.count { it.entry != null }, queue.size) + if (failed > 0) tr(", с ошибкой {}", failed) else "") {
                 if (pending && !state.paused) {
-                    Small("Остановить", onClick = engine::pause)
+                    Small(tr("Остановить"), onClick = engine::pause)
                 } else {
-                    if (pending) Small("Продолжить", Kind.Main, engine::proceed)
-                    Small("Убрать все") { engine.hideAll(Tab.Queue) }
+                    if (pending) Small(tr("Продолжить"), Kind.Main, engine::proceed)
+                    Small(tr("Убрать все")) { engine.hideAll(Tab.Queue) }
                 }
             }
         }
@@ -93,29 +94,29 @@ fun HistoryTab(engine: Engine, state: State) {
     val history = state.history
     val search = rememberTextFieldState()
     var asking by remember { mutableStateOf(false) }
-    if (history.isEmpty()) return Empty("История пуста", "Здесь появятся переведённые ролики и файлы.", Icon.Folder)
+    if (history.isEmpty()) return Empty(tr("История пуста"), tr("Здесь появятся переведённые ролики и файлы."), Icon.Folder)
     val query = search.text.toString()
     val found = if (query.isBlank()) history else history.filter { it.entry!!.matches(query) }
     Records {
         problem(state)
-        item { Search(search, "Найти в истории", "Очистить поиск") }
-        if (found.isEmpty()) item { EmptyState("Ничего не нашлось", "Поиск идёт по названиям и ссылкам.") }
+        item { Search(search, tr("Найти в истории"), tr("Очистить поиск")) }
+        if (found.isEmpty()) item { EmptyState(tr("Ничего не нашлось"), tr("Поиск идёт по названиям и ссылкам.")) }
         cards(found, Tab.History, engine, state)
         // Кнопка убирает всю историю, а рядом с найденным это непонятно.
         if (query.isBlank()) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (asking) {
-                        Text("Убрать все записи? Скачанные ролики останутся.", size = 14.sp, color = Bitrix.tokens.muted, lines = 2)
+                        Text(tr("Убрать все записи? Скачанные ролики останутся."), size = 14.sp, color = Bitrix.tokens.muted, lines = 2)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Small("Очистить", Kind.Main) {
+                            Small(tr("Очистить"), Kind.Main) {
                                 asking = false
                                 engine.forget(history.map(Item::id))
                             }
-                            Small("Отмена") { asking = false }
+                            Small(tr("Отмена")) { asking = false }
                         }
                     } else {
-                        Small("Очистить историю") { asking = true }
+                        Small(tr("Очистить историю")) { asking = true }
                     }
                 }
             }
@@ -161,7 +162,7 @@ private fun ItemCard(item: Item, tab: Tab, engine: Engine, state: State) = Card 
         if (!item.renewing) {
             // Крестик выше строки названия и не должен её раздвигать.
             Box(Modifier.matchParentSize().offset(x = 12.dp, y = (-10).dp).wrapContentSize(Alignment.TopEnd, unbounded = true)) {
-                IconButton(Icon.Close, "Убрать", { if (tab == Tab.History) engine.forget(listOf(item.id)) else engine.hide(item.id) })
+                IconButton(Icon.Close, tr("Убрать"), { if (tab == Tab.History) engine.forget(listOf(item.id)) else engine.hide(item.id) })
             }
         }
     }
@@ -169,10 +170,10 @@ private fun ItemCard(item: Item, tab: Tab, engine: Engine, state: State) = Card 
     if (entry == null && !item.hasFailed) return@Card
     FlowRow(Modifier.padding(top = 4.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
         when {
-            item.renewing -> Small("Остановить") { engine.stop(item.id) }
-            entry == null -> Small("Повторить") { engine.retry(item.id) }
+            item.renewing -> Small(tr("Остановить")) { engine.stop(item.id) }
+            entry == null -> Small(tr("Повторить")) { engine.retry(item.id) }
             else -> {
-                Small(if (entry.position > 0) "Досмотреть" else "Смотреть", Kind.Main) { engine.watch(item.id) }
+                Small(if (entry.position > 0) tr("Досмотреть") else tr("Смотреть"), Kind.Main) { engine.watch(item.id) }
                 FileButtons(item, engine)
             }
         }
@@ -186,12 +187,12 @@ internal fun FileButtons(item: Item, engine: Engine) {
     val file = item.entry?.saved
     when {
         item.renewing -> Unit
-        item.saving is Saving.Running -> Small("Отменить") { engine.stop(item.id) }
+        item.saving is Saving.Running -> Small(tr("Отменить")) { engine.stop(item.id) }
         item.hasFile && file != null -> {
-            Small("Открыть") { show(context, file, Intent.ACTION_VIEW) }
-            Small("Поделиться") { show(context, file, Intent.ACTION_SEND) }
+            Small(tr("Открыть")) { show(context, file, Intent.ACTION_VIEW) }
+            Small(tr("Поделиться")) { show(context, file, Intent.ACTION_SEND) }
         }
-        else -> Small("Скачать") { engine.save(item.id) }
+        else -> Small(tr("Скачать")) { engine.save(item.id) }
     }
 }
 
@@ -201,19 +202,19 @@ private fun ItemStatus(item: Item, tab: Tab, state: State) {
     when (val status = item.status) {
         Status.Queued -> when {
             tab == Tab.Translate -> Unit
-            item.lacksLogin(state.account) -> Note("Ждёт входа в Яндекс: войди в аккаунт в настройках", Warn)
-            else -> Note("В очереди", t.muted)
+            item.lacksLogin(state.account) -> Note(tr("Ждёт входа в Яндекс: войди в аккаунт в настройках"), Warn)
+            else -> Note(tr("В очереди"), t.muted)
         }
         is Status.Running -> Running(status.progress)
-        Status.Done -> if (tab == Tab.Queue) Note("Готово, можно смотреть", t.muted)
+        Status.Done -> if (tab == Tab.Queue) Note(tr("Готово, можно смотреть"), t.muted)
         is Status.Failed -> Note(status.error, t.error)
     }
     when (val saving = item.saving) {
         Saving.No -> Unit
         is Saving.Running -> Running(saving.progress)
-        is Saving.Failed -> Note("Не скачалось: ${saving.error}", t.error)
+        is Saving.Failed -> Note(tr("Не скачалось: {}", saving.error), t.error)
     }
-    if (item.hasFile) Note("Сохранено на телефоне", t.muted)
+    if (item.hasFile) Note(tr("Сохранено на телефоне"), t.muted)
     item.warning?.let { Note(it, Warn) }
 }
 
@@ -229,9 +230,9 @@ private fun Note(words: String, color: Color) = Text(words, size = 14.sp, color 
 /** Подпись записи в истории: когда, откуда и как переведено. */
 private fun details(entry: Entry): String = listOfNotNull(
     DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").format(Instant.ofEpochMilli(entry.finished).atZone(ZoneId.systemDefault())),
-    if (entry.source is Source.Link) "YouTube" else "файл",
-    TARGET_LANGUAGES.find { it.first == entry.options.to }?.second,
-    "живые голоса".takeIf { entry.options.lively },
+    if (entry.source is Source.Link) "YouTube" else tr("файл"),
+    TARGET_LANGUAGES.find { it.first == entry.options.to }?.let { tr(it.second) },
+    tr("живые голоса").takeIf { entry.options.lively },
 ).joinToString(" · ")
 
 private fun show(context: Context, file: String, action: String) {

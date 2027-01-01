@@ -5,6 +5,7 @@ import android.security.keystore.KeyProperties
 import app.overdub.translation.Account
 import app.overdub.translation.HOSTINGS
 import app.overdub.translation.Hosting
+import app.overdub.words.tr
 import java.io.File
 import java.io.IOException
 import java.security.GeneralSecurityException
@@ -41,7 +42,7 @@ class Vault(private val folder: File) {
             folder.mkdirs()
             File(folder, name).writeBytes(cipher.iv + cipher.doFinal(value.toByteArray()))
         } catch (error: GeneralSecurityException) {
-            throw IOException("Хранилище Android не приняло секрет", error)
+            throw IOException(tr("Хранилище Android не приняло секрет"), error)
         }
     }
 

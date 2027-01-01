@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import app.overdub.engine.State
+import app.overdub.words.tr
 
 /**
  * Уведомления о готовых переводах, пока приложение свёрнуто.
@@ -23,8 +24,13 @@ class News(private val context: Context) {
     var isSeen = false
 
     init {
-        manager.createNotificationChannel(NotificationChannel(READY, "Готовые переводы", NotificationManager.IMPORTANCE_DEFAULT))
-        manager.createNotificationChannel(NotificationChannel(WORK, "Ход перевода", NotificationManager.IMPORTANCE_LOW))
+        nameChannels()
+    }
+
+    /** Названия видны в настройках Android. Повторный вызов меняет их вслед за языком приложения. */
+    fun nameChannels() {
+        manager.createNotificationChannel(NotificationChannel(READY, tr("Готовые переводы"), NotificationManager.IMPORTANCE_DEFAULT))
+        manager.createNotificationChannel(NotificationChannel(WORK, tr("Ход перевода"), NotificationManager.IMPORTANCE_LOW))
     }
 
     fun add(title: String, translated: Boolean, state: State) {
@@ -62,7 +68,7 @@ class News(private val context: Context) {
 
 /** Заголовок и текст уведомления, если рассказывать пора. [waiting]: сколько записей ещё переводится. */
 internal fun message(done: Int, failed: Int, last: String, waiting: Int): Pair<String, String>? = when {
-    done + failed == 1 -> (if (done == 1) "Перевод готов" else "Перевод не удался") to (if (waiting > 0) "$last\nВ очереди ещё $waiting" else last)
+    done + failed == 1 -> (if (done == 1) tr("Перевод готов") else tr("Перевод не удался")) to (if (waiting > 0) "$last\n" + tr("В очереди ещё {}", waiting) else last)
     waiting > 0 -> null
-    else -> "Очередь закончилась" to (if (failed > 0) "Готово: $done, с ошибкой $failed" else "Готово: $done")
+    else -> tr("Очередь закончилась") to (if (failed > 0) tr("Готово: {}, с ошибкой {}", done, failed) else tr("Готово: {}", done))
 }

@@ -1,5 +1,6 @@
 package app.overdub.youtube
 
+import app.overdub.words.tr
 import java.io.IOException
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -37,7 +38,7 @@ class YouTube(private val http: OkHttpClient) {
             val video = find(link, side)
             if (listOfNotNull(video.picture, video.sound).all(::serves)) return video
         }
-        throw IOException("YouTube не отдаёт этот ролик целиком, попробуй позже")
+        throw IOException(tr("YouTube не отдаёт этот ролик целиком, попробуй позже"))
     }
 
     /** Отдаёт ли YouTube больше, чем самое начало. Сами данные не скачивает. */
@@ -49,7 +50,7 @@ class YouTube(private val http: OkHttpClient) {
 
     private fun find(link: String, side: Int): Video {
         val info = StreamInfo.getInfo(ServiceList.YouTube, link)
-        if (info.duration <= 0) throw IOException("Прямые эфиры не поддерживаются")
+        if (info.duration <= 0) throw IOException(tr("Прямые эфиры не поддерживаются"))
         // H.264 и AAC декодирует любой телефон.
         val sound = info.audioStreams.filter { it.playable() && it.format?.suffix == "m4a" && it.isOriginal() }
             .maxByOrNull { it.averageBitrate }
@@ -60,7 +61,7 @@ class YouTube(private val http: OkHttpClient) {
             return Video(info.name, page(info.id), info.duration.toDouble(), picture.content, sound.content)
         }
         val whole = info.videoStreams.filter { it.playable() }.maxByOrNull { it.height }
-            ?: throw IOException("YouTube не отдал ролик в подходящем виде")
+            ?: throw IOException(tr("YouTube не отдал ролик в подходящем виде"))
         return Video(info.name, page(info.id), info.duration.toDouble(), whole.content, null)
     }
 }

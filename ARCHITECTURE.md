@@ -1,6 +1,6 @@
 # Architecture
 
-Five Gradle modules, one per task. An arrow means "knows about".
+Six Gradle modules, one per task. An arrow means "knows about".
 
 ```mermaid
 flowchart TD
@@ -9,12 +9,16 @@ flowchart TD
     app --> translation[translation: Yandex, hostings, subtitles, sign-in]
     app --> youtube[youtube: videos, playlists, downloads]
     storage --> translation
+    translation --> words[words: texts in two languages]
+    youtube --> words
+    playback --> words
 ```
 
 | Module | Does | Does not know |
 | --- | --- | --- |
 | `app` | Decides what happens next and draws it with [Bitrix UI Compose](https://github.com/0xDEADCA7/Bitrix-UI-Compose) | The protocols of the sites |
 | `translation` | The Yandex protocol, waiting, uploading the sound, subtitles, sign-in | Android, it is plain Kotlin |
+| `words` | The language of the app and the English dictionary | Everything else, it is plain Kotlin |
 | `youtube` | Titles, stream addresses, playlists, downloading in parts | Android and the translation |
 | `playback` | Plays a video with a voice over it, extracts and mixes sound into files | Where the video and the voice came from |
 | `storage` | Reads and writes JSON files, encrypts secrets | Screens and the network |

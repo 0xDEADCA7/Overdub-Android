@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -34,6 +35,7 @@ import app.overdub.engine.Engine
 import app.overdub.engine.Page
 import app.overdub.engine.State
 import app.overdub.engine.Tab
+import app.overdub.words.tr
 import bitrix.ui.Bitrix
 import bitrix.ui.Edge
 import bitrix.ui.Gap
@@ -51,17 +53,20 @@ private val WIDTH = 393.dp
 fun MainScreen(engine: Engine) = BoxWithConstraints {
     val density = LocalDensity.current
     val scale = (maxWidth / WIDTH).coerceIn(0.85f, 1f)
-    CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) { Screen(engine) }
+    CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) {
+        val state by engine.state.collectAsStateWithLifecycle()
+        // Надписи не знают о смене языка, поэтому после неё экран строится заново.
+        key(state.prefs.lang) { Screen(engine, state) }
+    }
 }
 
 @Composable
-private fun Screen(engine: Engine) {
-    val state by engine.state.collectAsStateWithLifecycle()
+private fun Screen(engine: Engine, state: State) {
     val watching = state.watching
     BackHandler(watching != null || state.page != null || state.tab != Tab.Translate) {
         when {
             watching != null -> engine.cinema.close()
-            state.page != null -> engine.open(state.page!!.parent)
+            state.page != null -> engine.open(state.page.parent)
             else -> engine.open(Tab.Translate)
         }
     }
@@ -101,14 +106,14 @@ private fun Header(state: State, engine: Engine) {
     ) {
         val page = state.page
         if (page != null) {
-            IconButton(Icon.Back, "Назад", { engine.open(page.parent) }, filled = true)
-            Text(page.title, weight = FontWeight.SemiBold)
+            IconButton(Icon.Back, tr("Назад"), { engine.open(page.parent) }, filled = true)
+            Text(tr(page.title), weight = FontWeight.SemiBold)
         } else {
             Image(painterResource(R.drawable.logo), null, Modifier.size(32.dp))
-            Tabs(Tab.entries.map { bitrix.ui.Tab(it.title) }, state.tab.ordinal, { engine.open(Tab.entries[it]) }, variant = TabVariant.Plain)
+            Tabs(Tab.entries.map { bitrix.ui.Tab(tr(it.title)) }, state.tab.ordinal, { engine.open(Tab.entries[it]) }, variant = TabVariant.Plain)
             Spacer(Modifier.weight(1f))
             // Поля кнопки не видны, и без сдвига значок стоял бы левее края карточек.
-            IconButton(Icon.Settings, "Настройки", { engine.open(Page.Settings) }, Modifier.offset(x = 10.dp))
+            IconButton(Icon.Settings, tr("Настройки"), { engine.open(Page.Settings) }, Modifier.offset(x = 10.dp))
         }
     }
 }

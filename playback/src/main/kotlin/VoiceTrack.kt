@@ -3,6 +3,7 @@ package app.overdub.playback
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import app.overdub.words.tr
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
@@ -29,7 +30,7 @@ class VoiceTrack(private val source: File, private val pcm: File) : Voice, Close
         extractor.setDataSource(source.path)
         val track = (0 until extractor.trackCount).firstOrNull {
             extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME).orEmpty().startsWith("audio/")
-        } ?: throw IOException("В озвучке нет звука")
+        } ?: throw IOException(tr("В озвучке нет звука"))
         extractor.selectTrack(track)
         format = extractor.getTrackFormat(track)
         rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)

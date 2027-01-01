@@ -9,6 +9,7 @@ import android.os.Build
 import androidx.core.content.IntentCompat
 import app.overdub.BuildConfig
 import app.overdub.OverdubApp
+import app.overdub.words.tr
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -44,20 +45,20 @@ class Updater(private val engine: Engine) {
                 Update.Failed(explain(error))
             }
             change(found)
-            if (found is Update.Found && engine.state.value.page != Page.Settings) engine.toasts.push("Вышла версия ${found.version}, она в настройках")
+            if (found is Update.Found && engine.state.value.page != Page.Settings) engine.toasts.push(tr("Вышла версия {}, она в настройках", found.version))
         }
     }
 
     /** Номер последнего релиза. Его видно по адресу, на который ведёт страница, а у API GitHub есть лимит запросов. */
     private fun latest(): String? = http.newCall(Request.Builder().url("$SOURCE/releases/latest").build()).execute().use { response ->
-        if (!response.isSuccessful && response.code != 404) throw IOException("GitHub ответил ошибкой ${response.code}")
+        if (!response.isSuccessful && response.code != 404) throw IOException(tr("GitHub ответил ошибкой {}", response.code))
         tagged(response.request.url.toString())
     }
 
     /** Скачивает версию и отдаёт Android. Он закроет приложение, поэтому посреди перевода этого не делаем. */
     fun install(version: String) {
         if (engine.isBusy) {
-            engine.toasts.push("Сначала дождись конца перевода")
+            engine.toasts.push(tr("Сначала дождись конца перевода"))
             return
         }
         change(Update.Loading(version, 0f))
@@ -81,7 +82,7 @@ class Updater(private val engine: Engine) {
         try {
             installer.openSession(id).use { session ->
                 http.newCall(Request.Builder().url("$SOURCE/releases/download/v$version/$ASSET").build()).execute().use { response ->
-                    if (!response.isSuccessful) throw IOException("GitHub не отдал обновление (${response.code})")
+                    if (!response.isSuccessful) throw IOException(tr("GitHub не отдал обновление ({})", response.code))
                     val size = response.body.contentLength()
                     session.openWrite(ASSET, 0, size).use { output ->
                         val input = response.body.byteStream()
@@ -114,7 +115,7 @@ class Updater(private val engine: Engine) {
             PackageInstaller.STATUS_PENDING_USER_ACTION ->
                 IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)?.let { engine.context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> Unit
-            else -> change(Update.Failed("Android не поставил обновление: ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}"))
+            else -> change(Update.Failed(tr("Android не поставил обновление: {}", intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE))))
         }
     }
 

@@ -2,6 +2,7 @@ package app.overdub.storage
 
 import app.overdub.translation.HOSTINGS
 import app.overdub.translation.isLivelySupported
+import app.overdub.words.Lang
 import kotlinx.serialization.Serializable
 
 enum class ProxyMode { System, Direct, Custom }
@@ -9,6 +10,8 @@ enum class ProxyMode { System, Direct, Custom }
 /** Настройки приложения. Адреса прокси здесь нет: в нём бывает пароль, поэтому он лежит в [Vault]. */
 @Serializable
 data class Prefs(
+    /** Язык приложения. Пусто, если как в телефоне. */
+    val lang: Lang? = null,
     val proxy: ProxyMode = ProxyMode.System,
     /** Папка, которую выбрали в системном окне. Пусто, если «Загрузки». */
     val folder: String? = null,

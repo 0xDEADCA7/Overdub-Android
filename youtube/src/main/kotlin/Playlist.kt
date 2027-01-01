@@ -1,5 +1,6 @@
 package app.overdub.youtube
 
+import app.overdub.words.tr
 import java.io.IOException
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.schabi.newpipe.extractor.InfoItem
@@ -41,6 +42,6 @@ fun YouTube.playlist(link: PlaylistLink): Playlist {
     val taken = items.take(PLAYLIST_LIMIT)
     // Без длительности приходят закрытые и удалённые ролики, эфиры и премьеры.
     val videos = taken.filterIsInstance<StreamInfoItem>().filter { it.duration > 0 }.map { it.url to it.name }
-    if (videos.isEmpty()) throw IOException("В плейлисте нет доступных роликов")
+    if (videos.isEmpty()) throw IOException(tr("В плейлисте нет доступных роликов"))
     return Playlist(info.name, videos, taken.size - videos.size, maxOf(info.streamCount.toInt(), items.size))
 }

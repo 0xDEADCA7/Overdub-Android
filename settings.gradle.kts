@@ -17,7 +17,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "overdub-android"
-include(":app", ":playback", ":storage", ":translation", ":youtube")
+include(":app", ":playback", ":storage", ":translation", ":words", ":youtube")
 
 // Компоненты интерфейса: https://github.com/0xDEADCA7/Bitrix-UI-Compose
 includeBuild("../Bitrix-UI-Compose")

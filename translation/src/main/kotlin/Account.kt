@@ -1,5 +1,6 @@
 package app.overdub.translation
 
+import app.overdub.words.tr
 import java.io.IOException
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -38,7 +39,7 @@ class Login {
 
     /** Меняет код на доступ. Вызывать не из главного потока. */
     fun finish(http: OkHttpClient, input: String): Account {
-        val code = extractCode(input) ?: throw IOException("Вставь код со страницы Яндекса")
+        val code = extractCode(input) ?: throw IOException(tr("Вставь код со страницы Яндекса"))
         val form = FormBody.Builder()
             .add("grant_type", "authorization_code")
             .add("code", code)
@@ -73,13 +74,13 @@ internal fun parseToken(body: String): Pair<String, Long> {
     val grant = try {
         json.decodeFromString<Grant>(body)
     } catch (error: SerializationException) {
-        throw IOException("Яндекс ID ответил не в том формате", error)
+        throw IOException(tr("Яндекс ID ответил не в том формате"), error)
     }
     if (!grant.access_token.isNullOrEmpty()) return grant.access_token to grant.expires_in
     throw IOException(
         when (grant.error) {
-            "invalid_grant", "bad_verification_code" -> "Код не подошёл или устарел, начни вход заново"
-            else -> "Яндекс не выдал доступ: ${grant.error ?: "причина не указана"}"
+            "invalid_grant", "bad_verification_code" -> tr("Код не подошёл или устарел, начни вход заново")
+            else -> tr("Яндекс не выдал доступ: {}", grant.error ?: tr("причина не указана"))
         },
     )
 }

@@ -45,6 +45,7 @@ dependencies {
     implementation(project(":playback"))
     implementation(project(":storage"))
     implementation(project(":translation"))
+    implementation(project(":words"))
     implementation(project(":youtube"))
     implementation("bitrix.ui:bitrix-ui")
     implementation(libs.activity.compose)

@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import app.overdub.words.tr
 import java.io.File
 import java.io.IOException
 
@@ -16,7 +17,7 @@ class Shelf(private val context: Context, private val folder: String?) {
     fun put(file: File, name: String, type: String): Uri {
         val target = if (folder == null) downloads(name, type) else chosen(folder, name, type)
         try {
-            val output = files.openOutputStream(target) ?: throw IOException("Файл не записался")
+            val output = files.openOutputStream(target) ?: throw IOException(tr("Файл не записался"))
             output.use { file.inputStream().use { input -> input.copyTo(it) } }
             if (folder == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 files.update(target, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
@@ -31,24 +32,24 @@ class Shelf(private val context: Context, private val folder: String?) {
 
     private fun downloads(name: String, type: String): Uri {
         // До Android 10 в «Загрузки» пускают только с доступом ко всем файлам, а он приложению не нужен.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) throw IOException("Выбери папку для роликов в настройках")
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) throw IOException(tr("Выбери папку для роликов в настройках"))
         val about = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, name)
             put(MediaStore.Downloads.MIME_TYPE, type)
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
-        return files.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, about) ?: throw IOException("Файл не создался в «Загрузках»")
+        return files.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, about) ?: throw IOException(tr("Файл не создался в «Загрузках»"))
     }
 
     private fun chosen(folder: String, name: String, type: String): Uri {
         val tree = Uri.parse(folder)
         val place = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         try {
-            return DocumentsContract.createDocument(files, place, type, name) ?: throw IOException("Файл не создался в выбранной папке")
+            return DocumentsContract.createDocument(files, place, type, name) ?: throw IOException(tr("Файл не создался в выбранной папке"))
         } catch (error: SecurityException) {
-            throw IOException("Нет доступа к папке, выбери её в настройках заново", error)
+            throw IOException(tr("Нет доступа к папке, выбери её в настройках заново"), error)
         } catch (error: IllegalArgumentException) {
-            throw IOException("Папки больше нет, выбери другую в настройках", error)
+            throw IOException(tr("Папки больше нет, выбери другую в настройках"), error)
         }
     }
 

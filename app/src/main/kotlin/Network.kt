@@ -1,6 +1,7 @@
 package app.overdub
 
 import app.overdub.storage.ProxyMode
+import app.overdub.words.tr
 import java.io.IOException
 import java.net.Authenticator
 import java.net.InetSocketAddress
@@ -50,7 +51,7 @@ class Network {
             response.request.newBuilder().header("Proxy-Authorization", Credentials.basic(proxy.login, proxy.password.orEmpty())).build()
         }
         .addInterceptor { chain ->
-            if (route == Route.Broken) throw IOException("В настройках выбран свой прокси, но его адрес не указан или написан с ошибкой")
+            if (route == Route.Broken) throw IOException(tr("В настройках выбран свой прокси, но его адрес не указан или написан с ошибкой"))
             try {
                 chain.proceed(chain.request())
             } catch (error: IOException) {

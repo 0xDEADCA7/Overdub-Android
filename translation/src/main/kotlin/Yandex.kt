@@ -1,5 +1,6 @@
 package app.overdub.translation
 
+import app.overdub.words.tr
 import java.io.IOException
 import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
@@ -69,7 +70,7 @@ class Yandex(http: OkHttpClient) {
 
     fun text(address: String): String =
         http.newCall(Request.Builder().url(address).header("User-Agent", USER_AGENT).build()).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("Яндекс ответил ${response.code}")
+            if (!response.isSuccessful) throw IOException(tr("Яндекс ответил {}", response.code))
             response.body.string()
         }
 
@@ -94,7 +95,7 @@ class Yandex(http: OkHttpClient) {
         val body = ProtoBuf.encodeToByteArray(SessionRequest(uuid, MODULE))
         val raw = post("/session/create", body, mapOf("Vtrans-Signature" to sign(body)))
         val response = ProtoBuf.decodeFromByteArray<SessionResponse>(raw)
-        if (response.secretKey.isEmpty() || response.expires <= 0) throw IOException("Яндекс вернул пустую сессию")
+        if (response.secretKey.isEmpty() || response.expires <= 0) throw IOException(tr("Яндекс вернул пустую сессию"))
         // Обновляем чуть раньше срока, чтобы сессия не истекла посреди запроса.
         val lifetime = TimeUnit.SECONDS.toNanos((response.expires - 60L).coerceAtLeast(1))
         return Session(uuid, response.secretKey, System.nanoTime() + lifetime)
@@ -111,7 +112,7 @@ class Yandex(http: OkHttpClient) {
             .post(body.toRequestBody(PROTOBUF.toMediaType()))
         headers.forEach { (name, value) -> request.header(name, value) }
         return http.newCall(request.build()).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("Сервер перевода Яндекса ответил ${response.code}")
+            if (!response.isSuccessful) throw IOException(tr("Сервер перевода Яндекса ответил {}", response.code))
             response.body.bytes()
         }
     }
@@ -122,13 +123,13 @@ class Yandex(http: OkHttpClient) {
 internal fun interpret(response: TranslationResponse): Reply = when {
     response.status != 1 && response.message.orEmpty().contains("обычная озвучка", ignoreCase = true) -> Reply.LivelyUnavailable
     response.status == 1 -> response.url?.takeIf(String::isNotEmpty)?.let { Reply.Ready(it, response.isLivelyVoice) }
-        ?: throw IOException("Яндекс сообщил о готовности, но не прислал озвучку")
+        ?: throw IOException(tr("Яндекс сообщил о готовности, но не прислал озвучку"))
     // 5: готова только часть озвучки, полная придёт со статусом 1.
     response.status in listOf(2, 3, 5) -> Reply.Waiting(response.remainingTime?.takeIf { it >= 0 })
-    response.status == 0 -> Reply.Refused(response.message ?: "причина не указана")
+    response.status == 0 -> Reply.Refused(response.message ?: tr("причина не указана"))
     response.status == 6 -> Reply.AudioRequested
     response.status == 7 -> Reply.AuthRequired
-    else -> throw IOException("Неизвестный статус перевода: ${response.status}")
+    else -> throw IOException(tr("Неизвестный статус перевода: {}", response.status))
 }
 
 internal fun sign(data: ByteArray): String =

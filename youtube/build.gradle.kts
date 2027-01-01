@@ -14,6 +14,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":words"))
     api(libs.okhttp)
     api(libs.extractor)
     testImplementation(libs.junit)

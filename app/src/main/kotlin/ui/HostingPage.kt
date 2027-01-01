@@ -34,6 +34,7 @@ import app.overdub.translation.KEY
 import app.overdub.translation.Param
 import app.overdub.translation.parseCurl
 import app.overdub.translation.toCurl
+import app.overdub.words.tr
 import bitrix.ui.Bitrix
 import bitrix.ui.BitrixTheme
 import bitrix.ui.Button
@@ -60,10 +61,10 @@ internal fun HostingPage(engine: Engine, state: State, origin: Hosting) {
     Column(Modifier.fillMaxSize().padding(Edge, 0.dp, Edge, 8.dp), Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
             Card(rows = true) {
-                Column(Modifier.padding(top = 16.dp, bottom = 4.dp)) { Line("Название", draft.title, hosting?.host?.ifEmpty { null } ?: "Мой хостинг") }
-                Setting("По умолчанию") { Switch(isMain, { isMain = it }, "Использовать по умолчанию") }
+                Column(Modifier.padding(top = 16.dp, bottom = 4.dp)) { Line(tr("Название"), draft.title, hosting?.host?.ifEmpty { null } ?: tr("Мой хостинг")) }
+                Setting(tr("По умолчанию")) { Switch(isMain, { isMain = it }, tr("Использовать по умолчанию")) }
             }
-            Tabs(listOf(Tab("Готовый curl"), Tab("Конструктор")), draft.tab, draft::show)
+            Tabs(listOf(Tab(tr("Готовый curl")), Tab(tr("Конструктор"))), draft.tab, draft::show)
             Card { if (draft.tab == CURL) Command(draft) else Form(draft) }
             if (!isNew && state.hostings.size > 1) Remove { engine.removeHosting(origin.id) }
         }
@@ -71,8 +72,8 @@ internal fun HostingPage(engine: Engine, state: State, origin: Hosting) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val check = state.hostingCheck
             val isBusy = check?.hosting == hosting && check?.result == Check.Running
-            Button("Проверить", { hosting?.let(engine::checkHosting) }, Modifier.weight(1f), if (hosting == null || isBusy) Kind.Off else Kind.Alt)
-            Button("Сохранить", { hosting?.let { engine.saveHosting(it, isMain) } }, Modifier.weight(1f), if (hosting == null) Kind.Off else Kind.Main)
+            Button(tr("Проверить"), { hosting?.let(engine::checkHosting) }, Modifier.weight(1f), if (hosting == null || isBusy) Kind.Off else Kind.Alt)
+            Button(tr("Сохранить"), { hosting?.let { engine.saveHosting(it, isMain) } }, Modifier.weight(1f), if (hosting == null) Kind.Off else Kind.Main)
         }
     }
 }
@@ -81,18 +82,18 @@ internal fun HostingPage(engine: Engine, state: State, origin: Hosting) {
 private fun Command(draft: Draft) {
     var help by remember { mutableStateOf(false) }
     Field(draft.curl, "curl -F \"file=@file.mp4\" https://…", keyboard = PLAIN, lines = 6)
-    Row { Small("Как это?") { help = true } }
+    Row { Small(tr("Как это?")) { help = true } }
     if (help) HostingHelp { help = false }
 }
 
 @Composable
 private fun Form(draft: Draft) {
-    Line("Адрес", draft.address, "https://…", KeyboardType.Uri)
-    Line("Поле файла", draft.file, "file")
-    Line("Ключ", draft.key, "Bearer …")
-    Line("Куки", draft.cookie, "имя=значение; …")
-    Params("Параметры", draft.fields)
-    Params("Заголовки", draft.headers)
+    Line(tr("Адрес"), draft.address, "https://…", KeyboardType.Uri)
+    Line(tr("Поле файла"), draft.file, "file")
+    Line(tr("Ключ"), draft.key, "Bearer …")
+    Line(tr("Куки"), draft.cookie, tr("имя=значение; …"))
+    Params(tr("Параметры"), draft.fields)
+    Params(tr("Заголовки"), draft.headers)
 }
 
 /** Подпись слева, поле справа. */
@@ -111,13 +112,13 @@ private fun Input(text: TextFieldState, hint: String, modifier: Modifier, type: 
 private fun Params(title: String, rows: MutableList<Pair<TextFieldState, TextFieldState>>) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), weight = FontWeight.Medium)
-        IconButton(Icon.Plus, "Добавить: $title", { rows += TextFieldState() to TextFieldState() }, filled = true)
+        IconButton(Icon.Plus, tr("Добавить: {}", title), { rows += TextFieldState() to TextFieldState() }, filled = true)
     }
     for (row in rows) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Input(row.first, "имя", Modifier.weight(1f))
-            Input(row.second, "значение", Modifier.weight(1f))
-            IconButton(Icon.Close, "Убрать", { rows -= row })
+            Input(row.first, tr("имя"), Modifier.weight(1f))
+            Input(row.second, tr("значение"), Modifier.weight(1f))
+            IconButton(Icon.Close, tr("Убрать"), { rows -= row })
         }
     }
 }
@@ -126,7 +127,7 @@ private fun Params(title: String, rows: MutableList<Pair<TextFieldState, TextFie
 @Composable
 private fun Remove(onRemove: () -> Unit) {
     var isSure by remember { mutableStateOf(false) }
-    Row { Small(if (isSure) "Точно удалить" else "Удалить хостинг") { if (isSure) onRemove() else isSure = true } }
+    Row { Small(if (isSure) tr("Точно удалить") else tr("Удалить хостинг")) { if (isSure) onRemove() else isSure = true } }
 }
 
 @Composable
@@ -135,10 +136,10 @@ private fun Status(hosting: Hosting?, draft: Draft, state: State) {
     val result = state.hostingCheck?.takeIf { it.hosting == hosting }?.result
     val (words, color) = when {
         hosting == null && draft.isEmpty -> return
-        hosting == null && draft.tab == CURL -> "Это не похоже на команду загрузки файла. Нажми «Как это?», там написано, где её взять" to t.muted
-        hosting == null -> "Нужен адрес, который начинается с https://" to t.muted
-        result == Check.Running -> "Отправляю пробный файл" to t.muted
-        result == Check.Done -> "Работает" to t.ink
+        hosting == null && draft.tab == CURL -> tr("Это не похоже на команду загрузки файла. Нажми «Как это?», там написано, где её взять") to t.muted
+        hosting == null -> tr("Нужен адрес, который начинается с https://") to t.muted
+        result == Check.Running -> tr("Отправляю пробный файл") to t.muted
+        result == Check.Done -> tr("Работает") to t.ink
         result is Check.Failed -> result.error to t.error
         else -> return
     }

@@ -2,6 +2,10 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+- English interface. The app follows the language of the phone, and you can choose it in the settings.
+
 ## [0.2.0] - 2027-01-01
 
 First public release.

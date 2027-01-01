@@ -17,6 +17,7 @@ kotlin {
 kotlin.compilerOptions.optIn.add("kotlinx.serialization.ExperimentalSerializationApi")
 
 dependencies {
+    implementation(project(":words"))
     api(libs.okhttp)
     implementation(libs.coroutines.core)
     implementation(libs.serialization.json)

@@ -61,6 +61,7 @@ import app.overdub.engine.Status
 import app.overdub.engine.Watching
 import app.overdub.playback.DubPlayer
 import app.overdub.playback.SKIP
+import app.overdub.words.tr
 import bitrix.ui.Bitrix
 import bitrix.ui.BitrixTheme
 import bitrix.ui.Button
@@ -99,8 +100,8 @@ private class Playing(val dub: DubPlayer) {
         override fun onPlayerErrorChanged(problem: PlaybackException?) {
             error = when {
                 problem == null -> null
-                problem.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "YouTube перестал отдавать ролик. Вернись назад и открой его ещё раз"
-                else -> "Ролик не играет: ${problem.cause?.message ?: problem.errorCodeName}"
+                problem.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> tr("YouTube перестал отдавать ролик. Вернись назад и открой его ещё раз")
+                else -> tr("Ролик не играет: {}", problem.cause?.message ?: problem.errorCodeName)
             }
         }
     }
@@ -134,7 +135,7 @@ private class Playing(val dub: DubPlayer) {
         skipped = if (hint != null && skipped * seconds > 0) skipped + seconds else seconds
         position = (dub.position + seconds).coerceIn(0.0, duration)
         dub.player.seekTo((position * 1000).toLong())
-        hint = (if (skipped > 0) "+" else "−") + "${abs(skipped)} с"
+        hint = (if (skipped > 0) "+" else "−") + tr("{} с", abs(skipped))
         hints++
     }
 
@@ -173,7 +174,7 @@ fun PlayerScreen(engine: Engine, state: State, watching: Watching) {
     if (isInSmallWindow()) {
         return Box(Modifier.fillMaxSize().background(Color.Black), Alignment.Center) {
             if (playing != null) Picture(playing)
-            if (playing?.isWaiting != false) Spinner("Загружаю ролик", size = 40.dp)
+            if (playing?.isWaiting != false) Spinner(tr("Загружаю ролик"), size = 40.dp)
         }
     }
     Fullscreen(fullscreen, (playing?.shape ?: 0f) >= 1f)
@@ -204,8 +205,8 @@ fun PlayerScreen(engine: Engine, state: State, watching: Watching) {
                     Seek(playing)
                     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                         MainButtons(playing, Modifier.weight(1f))
-                        if (watching.cues != null) Lit("Субтитры", subtitles) { subtitles = !subtitles }
-                        Raised("Свернуть", { fullscreen = false })
+                        if (watching.cues != null) Lit(tr("Субтитры"), subtitles) { subtitles = !subtitles }
+                        Raised(tr("Свернуть"), { fullscreen = false })
                     }
                 }
             }
@@ -214,7 +215,7 @@ fun PlayerScreen(engine: Engine, state: State, watching: Watching) {
     }
     Column(Modifier.fillMaxSize().systemBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = Gap), Arrangement.spacedBy(Gap), Alignment.CenterVertically) {
-            IconButton(Icon.Back, "Назад", engine.cinema::close, filled = true)
+            IconButton(Icon.Back, tr("Назад"), engine.cinema::close, filled = true)
             Column(Modifier.weight(1f)) {
                 Text(watching.title, weight = FontWeight.SemiBold)
                 item?.let(::note)?.let { (words, isError) -> Text(words, size = 13.sp, color = if (isError) t.error else t.muted) }
@@ -230,8 +231,8 @@ fun PlayerScreen(engine: Engine, state: State, watching: Watching) {
                 Seek(playing)
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { MainButtons(playing, Modifier.weight(1f)) }
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-                    if (watching.cues != null) Lit("Субтитры", subtitles, Modifier.weight(1f)) { subtitles = !subtitles }
-                    Raised("Во весь экран", { fullscreen = true }, Modifier.weight(1f))
+                    if (watching.cues != null) Lit(tr("Субтитры"), subtitles, Modifier.weight(1f)) { subtitles = !subtitles }
+                    Raised(tr("Во весь экран"), { fullscreen = true }, Modifier.weight(1f))
                 }
                 Volumes(engine, state, playing.dub)
             }
@@ -283,7 +284,7 @@ private fun Screen(engine: Engine, state: State, watching: Watching, playing: Pl
         val problem = watching.error ?: playing?.error
         when {
             problem != null -> Message(problem, t.error)
-            playing == null || playing.isWaiting -> Spinner("Загружаю ролик", size = 40.dp)
+            playing == null || playing.isWaiting -> Spinner(tr("Загружаю ролик"), size = 40.dp)
             playing.shape == 0f -> Message(watching.title, t.ink)
         }
         if (subtitles && playing != null) watching.cues?.at(playing.position)?.let { Caption(it, covered) }
@@ -307,7 +308,7 @@ private fun Picture(playing: Playing) = key(playing) {
 private fun Modifier.gestures(playing: Playing?, on: Boolean, onTap: () -> Unit): Modifier {
     val tap by rememberUpdatedState(onTap)
     return semantics {
-        onClick("Пауза") {
+        onClick(tr("Пауза")) {
             tap()
             true
         }
@@ -368,11 +369,11 @@ private fun Offer(engine: Engine, state: State, follow: Follow) {
     val t = Bitrix.tokens
     val status = (follow as? Follow.Opening)?.let { state.item(it.id)?.status }
     val (words, title) = when (follow) {
-        is Follow.Soon -> "Следующий через ${follow.seconds} с" to follow.title
+        is Follow.Soon -> tr("Следующий через {} с", follow.seconds) to follow.title
         is Follow.Opening -> when (status) {
-            is Status.Failed -> "Следующий не открылся"
+            is Status.Failed -> tr("Следующий не открылся")
             is Status.Running -> status.progress.words
-            else -> "Открываю следующий"
+            else -> tr("Открываю следующий")
         } to follow.title
         Follow.No, Follow.Declined -> return
     }
@@ -385,8 +386,8 @@ private fun Offer(engine: Engine, state: State, follow: Follow) {
         Text(title, size = 16.sp, weight = FontWeight.SemiBold, lines = 2, align = TextAlign.Center)
         if (follow is Follow.Soon) {
             Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
-                Small("Включить", Kind.Main) { engine.cinema.answer(true) }
-                Raised("Не включать", { engine.cinema.answer(false) })
+                Small(tr("Включить"), Kind.Main) { engine.cinema.answer(true) }
+                Raised(tr("Не включать"), { engine.cinema.answer(false) })
             }
         }
     }
@@ -395,21 +396,21 @@ private fun Offer(engine: Engine, state: State, follow: Follow) {
 @Composable
 private fun Seek(playing: Playing) {
     val part = playing.dragged ?: if (playing.duration > 0) (playing.position / playing.duration).toFloat() else 0f
-    Slider(part, { if (playing.duration > 0) playing.dragged = it }, "Перемотка", onRelease = playing::seek)
+    Slider(part, { if (playing.duration > 0) playing.dragged = it }, tr("Перемотка"), onRelease = playing::seek)
 }
 
 /** Пауза, время и скорость. */
 @Composable
 private fun MainButtons(playing: Playing, space: Modifier) {
     val position = playing.dragged?.let { it * playing.duration } ?: playing.position
-    Raised(if (playing.isOn) "Пауза" else "Играть", playing::toggle)
+    Raised(if (playing.isOn) tr("Пауза") else tr("Играть"), playing::toggle)
     Text("${clock(position)} / ${clock(playing.duration)}", space, 14.sp, FontWeight.Medium)
     var speed by remember(playing) { mutableFloatStateOf(playing.dub.player.playbackParameters.speed) }
     Lifted {
         Dropdown(SPEEDS.map { it.second }, SPEEDS.indexOfFirst { it.first == speed }.coerceAtLeast(0), {
             speed = SPEEDS[it].first
             playing.dub.player.setPlaybackSpeed(speed)
-        }, "Скорость", Modifier.width(100.dp))
+        }, tr("Скорость"), Modifier.width(100.dp))
     }
 }
 
@@ -419,14 +420,14 @@ private fun Volumes(engine: Engine, state: State, dub: DubPlayer) {
     val mixer = dub.mixer
     if (mixer == null) {
         var volume by remember(dub) { mutableFloatStateOf(dub.player.volume) }
-        return Level("Громкость", volume) { volume = it; dub.player.volume = it }
+        return Level(tr("Громкость"), volume) { volume = it; dub.player.volume = it }
     }
     var original by remember(dub) { mutableFloatStateOf(mixer.original) }
     var translation by remember(dub) { mutableFloatStateOf(mixer.translation) }
-    Level("Оригинал", original) { original = it; mixer.original = it }
-    Level("Перевод", translation) { translation = it; mixer.translation = it }
+    Level(tr("Оригинал"), original) { original = it; mixer.original = it }
+    Level(tr("Перевод"), translation) { translation = it; mixer.translation = it }
     // Уровень один на все ролики, с ним же ролик и скачается.
-    Level("Оригинал под голосом", state.prefs.ducked) { value -> mixer.ducked = value; engine.changePrefs { it.copy(ducked = value) } }
+    Level(tr("Оригинал под голосом"), state.prefs.ducked) { value -> mixer.ducked = value; engine.changePrefs { it.copy(ducked = value) } }
 }
 
 @Composable
@@ -449,8 +450,8 @@ private fun Lit(text: String, on: Boolean, modifier: Modifier = Modifier, onClic
 /** Ход скачивания одной строкой под названием и признак ошибки. */
 private fun note(item: Item): Pair<String, Boolean>? = when (val saving = item.saving) {
     is Saving.Running -> saving.progress.words to false
-    is Saving.Failed -> "Не скачалось: ${saving.error}" to true
-    Saving.No -> if (item.hasFile) "Сохранено на телефоне" to false else null
+    is Saving.Failed -> tr("Не скачалось: {}", saving.error) to true
+    Saving.No -> if (item.hasFile) tr("Сохранено на телефоне") to false else null
 }
 
 internal fun clock(seconds: Double): String {

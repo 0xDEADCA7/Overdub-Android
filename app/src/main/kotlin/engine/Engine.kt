@@ -22,6 +22,9 @@ import app.overdub.translation.Login
 import app.overdub.translation.HOSTINGS
 import app.overdub.translation.Hosting
 import app.overdub.translation.Uploader
+import app.overdub.words.Lang
+import app.overdub.words.lang
+import app.overdub.words.tr
 import app.overdub.youtube.PLAYLIST_LIMIT
 import app.overdub.youtube.PlaylistLink
 import app.overdub.youtube.YouTube
@@ -63,13 +66,14 @@ class Engine(internal val context: Context) {
     internal val youtube = YouTube(network.http)
     internal val work = Work(context, network, youtube)
     private val vault = Vault(File(context.filesDir, "vault"))
-    private val prefsFile = JsonFile(File(context.filesDir, "prefs.json"), Prefs.serializer(), Prefs())
+    private val phoneLang = if (context.resources.configuration.locales[0].language in RUSSIAN) Lang.Ru else Lang.En
+    private val prefsFile = JsonFile(File(context.filesDir, "prefs.json"), Prefs.serializer(), Prefs(to = if (phoneLang == Lang.Ru) "ru" else "en"))
     private val queueFile = JsonFile(File(context.filesDir, "queue.json"), Queue.serializer(), Queue())
     private val historyFile = JsonFile(File(context.filesDir, "history.json"), ListSerializer(Entry.serializer()), emptyList())
     private val shared = Shared(context)
     private val disk = Dispatchers.IO.limitedParallelism(1)
 
-    private val known = MutableStateFlow(load())
+    private val known = MutableStateFlow(load().also { lang = it.prefs.lang ?: phoneLang })
     val state = known.asStateFlow()
 
     /** Поле со ссылкой. */
@@ -115,7 +119,7 @@ class Engine(internal val context: Context) {
                 try {
                     withContext(disk) { write(value) }
                 } catch (error: IOException) {
-                    change { it.copy(diskError = "Не сохранилось на телефоне: ${error.message}") }
+                    change { it.copy(diskError = tr("Не сохранилось на телефоне: {}", error.message)) }
                 }
             }
         }
@@ -128,6 +132,8 @@ class Engine(internal val context: Context) {
 
     fun changePrefs(change: (Prefs) -> Prefs) {
         known.update { it.copy(prefs = change(it.prefs)) }
+        lang = state.value.prefs.lang ?: phoneLang
+        news.nameChannels()
         network.follow(state.value.prefs.proxy, state.value.proxyAddress)
         pump()
     }
@@ -193,7 +199,7 @@ class Engine(internal val context: Context) {
     fun receive(files: List<Uri>) {
         cinema.close()
         open(Tab.Translate)
-        change { it.copy(import = Import.Loading(if (files.size > 1) "Копирую файлы" else "Копирую файл")) }
+        change { it.copy(import = Import.Loading(if (files.size > 1) tr("Копирую файлы") else tr("Копирую файл"))) }
         scope.launch {
             try {
                 for (file in files) choose(runInterruptible(Dispatchers.IO) { shared.copy(file) })
@@ -201,7 +207,7 @@ class Engine(internal val context: Context) {
                 submitImported()
             } catch (error: Exception) {
                 submitImport = false
-                change { it.copy(import = Import.Failed("Файл не открылся: ${explain(error)}")) }
+                change { it.copy(import = Import.Failed(tr("Файл не открылся: {}", explain(error)))) }
             }
         }
     }
@@ -223,20 +229,20 @@ class Engine(internal val context: Context) {
     }
 
     private fun load(list: PlaylistLink) {
-        change { it.copy(import = Import.Loading("Открываю плейлист")) }
+        change { it.copy(import = Import.Loading(tr("Открываю плейлист"))) }
         scope.launch {
             try {
                 val found = runInterruptible(Dispatchers.IO) { youtube.playlist(list) }
                 val added = found.videos.count { (address, title) -> choose(Source.Link(address), title) }
                 val taken = found.videos.size + found.unavailable
-                var report = "Плейлист «${found.title}»: добавлено роликов $added"
-                if (found.unavailable > 0) report += ", недоступно ${found.unavailable}"
-                if (found.total > taken) report += ". Взяты первые $PLAYLIST_LIMIT из ${found.total}"
+                var report = tr("Плейлист «{}»: добавлено роликов {}", found.title, added)
+                if (found.unavailable > 0) report += tr(", недоступно {}", found.unavailable)
+                if (found.total > taken) report += tr(". Взяты первые {} из {}", PLAYLIST_LIMIT, found.total)
                 change { it.copy(import = Import.Done(report)) }
-                if (submitImported() && found.total > added) toasts.push("Добавлено в очередь: $added из ${found.total}")
+                if (submitImported() && found.total > added) toasts.push(tr("Добавлено в очередь: {} из {}", added, found.total))
             } catch (error: Exception) {
                 submitImport = false
-                change { it.copy(import = Import.Failed("Плейлист не открылся: ${explain(error)}")) }
+                change { it.copy(import = Import.Failed(tr("Плейлист не открылся: {}", explain(error)))) }
             }
         }
     }
@@ -272,9 +278,9 @@ class Engine(internal val context: Context) {
         }
         toasts.push(
             when (fresh.size) {
-                0 -> "Уже в очереди"
-                1 -> "Добавлено в очередь"
-                else -> "Добавлено в очередь: ${fresh.size}"
+                0 -> tr("Уже в очереди")
+                1 -> tr("Добавлено в очередь")
+                else -> tr("Добавлено в очередь: {}", fresh.size)
             },
         )
         pump()
@@ -323,7 +329,7 @@ class Engine(internal val context: Context) {
     /** Переводит запись и отмечает, чем это кончилось. [stopped] это состояние после отмены. */
     private suspend fun translate(id: Long, source: Source, options: Options, stopped: Status) {
         val isNew = state.value.item(id)?.entry == null
-        changeItem(id) { it.copy(status = Status.Running(Progress("Начинаю"))) }
+        changeItem(id) { it.copy(status = Status.Running(Progress(tr("Начинаю")))) }
         val status = try {
             val done = work.translate(source, options, state.value.account?.token, state.value.hosting, { title -> changeItem(id) { it.copy(title = title) } }) { progress ->
                 changeItem(id) { it.copy(status = Status.Running(progress)) }
@@ -408,7 +414,7 @@ class Engine(internal val context: Context) {
         if (id in renewals) return
         val entry = state.value.item(id)?.entry ?: return
         if (entry.options.lively && state.value.account == null) {
-            changeItem(id) { it.copy(status = Status.Failed("Ролик озвучен живыми голосами: сначала войди в Яндекс в настройках")) }
+            changeItem(id) { it.copy(status = Status.Failed(tr("Ролик озвучен живыми голосами: сначала войди в Яндекс в настройках"))) }
             return
         }
         renewals.run(id) {
@@ -539,6 +545,9 @@ class Engine(internal val context: Context) {
         changePrefs { it.copy(folder = folder.toString()) }
     }
 }
+
+/** На телефонах с этими языками приложение говорит по-русски, на остальных по-английски. */
+private val RUSSIAN = setOf("ru", "be", "kk")
 
 /** Отмена обрывает запрос, и он падает с ошибкой сети, которая ничего не значит. */
 internal suspend fun isCancelled() = !currentCoroutineContext().isActive

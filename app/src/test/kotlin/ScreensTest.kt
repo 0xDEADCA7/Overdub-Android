@@ -45,9 +45,12 @@ import app.overdub.storage.Place
 import app.overdub.storage.Prefs
 import app.overdub.storage.ProxyMode
 import app.overdub.storage.Source
+import app.overdub.translation.HOSTINGS
 import app.overdub.translation.Login
 import app.overdub.translation.Param
 import app.overdub.ui.MainScreen
+import app.overdub.words.Lang
+import app.overdub.words.tr
 import app.overdub.youtube.PlaylistLink
 import bitrix.ui.BitrixTheme
 import bitrix.ui.Motion
@@ -67,7 +70,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Рисует экраны на компьютере, без телефона. Картинки лежат в `app/build/screens`. Высота уже без строки состояния и кнопок навигации. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], qualifiers = "w393dp-h775dp-xhdpi", application = android.app.Application::class)
+@Config(sdk = [36], qualifiers = "ru-w393dp-h775dp-xhdpi", application = android.app.Application::class)
 class ScreensTest {
     @get:Rule val compose = createComposeRule()
 
@@ -103,7 +106,7 @@ class ScreensTest {
     fun translate() = draw("translate") { it }
 
     @Test
-    @Config(qualifiers = "w360dp-h704dp-xhdpi")
+    @Config(qualifiers = "ru-w360dp-h704dp-xhdpi")
     fun narrow() = draw("narrow") { it.copy(prefs = it.prefs.copy(hosting = "Lain")) }
 
     @Test
@@ -125,10 +128,46 @@ class ScreensTest {
     fun settings() = draw("settings") { it.copy(page = Page.Settings, signIn = SignIn(Login()), prefs = it.prefs.copy(proxy = ProxyMode.Custom)) }
 
     @Test
-    fun `settings fit the screen`() {
-        draw("usual") { it.copy(page = Page.Settings) }
+    fun `settings fit the screen`() = settingsFit("usual")
+
+    @Test
+    @Config(qualifiers = "ru-w360dp-h704dp-xhdpi")
+    fun `settings fit a narrow screen`() = settingsFit("usual narrow")
+
+    private fun settingsFit(name: String) {
+        draw(name) { it.copy(page = Page.Settings) }
         val range = compose.onNode(hasScrollAction()).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
         assertEquals(0f, range.maxValue())
+    }
+
+    @Test
+    fun `language changes at once`() {
+        draw("usual") { it.copy(page = Page.Settings) }
+        compose.onNodeWithContentDescription("Язык").performClick()
+        compose.onNodeWithText("English").performClick()
+        compose.onNodeWithText("Settings").assertExists()
+        save("usual en", compose.onNodeWithTag("screen"))
+        val range = compose.onNode(hasScrollAction()).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+        assertEquals(0f, range.maxValue())
+        val screens = listOf<Pair<String, (State) -> State>>(
+            "translate" to { it.copy(page = null) },
+            "queue" to { it.copy(items = items, tab = Tab.Queue) },
+            "history" to { it.copy(tab = Tab.History) },
+            "player" to { it.copy(watching = Watching(3, "Big Buck Bunny", follow = Follow.Soon(4, "Cosmos Laundromat", 4))) },
+            "hosting" to { it.copy(watching = null, page = Page.Hosting, editing = HOSTINGS.first()) },
+        )
+        for ((name, change) in screens) {
+            engine.change(change)
+            save("$name en", compose.onNodeWithTag("screen"))
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "de-w393dp-h775dp-xhdpi")
+    fun `other phones start in English`() {
+        draw("translate de") { it }
+        compose.onNodeWithText("Translate").assertExists()
+        assertEquals("en", engine.state.value.prefs.to)
     }
 
     @Test
@@ -168,13 +207,14 @@ class ScreensTest {
             { it.copy(items = items, import = Import.Done("Плейлист «Official Blender Open Movies»: добавлено роликов 17")) },
             { it.copy(items = emptyList(), import = Import.Ask("", PlaylistLink("", true))) },
         )
-        for (screen in listOf(DpSize(393.dp, 775.dp), DpSize(360.dp, 704.dp))) for ((index, change) in states.withIndex()) {
+        for (language in Lang.entries) for (screen in listOf(DpSize(393.dp, 775.dp), DpSize(360.dp, 704.dp))) for ((index, change) in states.withIndex()) {
+            engine.changePrefs { it.copy(lang = language) }
             size = screen
             engine.change(change)
-            val scroll = compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Субтитры"))).fetchSemanticsNode()
-            assertEquals("$screen, состояние $index", 0f, scroll.config[SemanticsProperties.VerticalScrollAxisRange].maxValue())
-            val gap = compose.onNodeWithText("Перевести").getBoundsInRoot().top - compose.onNodeWithContentDescription("Хостинг").getBoundsInRoot().bottom
-            assertTrue("$screen, состояние $index: над кнопкой пусто $gap", gap < 30.dp)
+            val scroll = compose.onNode(hasScrollAction() and hasAnyDescendant(hasText(tr("Субтитры")))).fetchSemanticsNode()
+            assertEquals("$language, $screen, состояние $index", 0f, scroll.config[SemanticsProperties.VerticalScrollAxisRange].maxValue())
+            val gap = compose.onNodeWithText(tr("Перевести")).getBoundsInRoot().top - compose.onNodeWithContentDescription(tr("Хостинг")).getBoundsInRoot().bottom
+            assertTrue("$language, $screen, состояние $index: над кнопкой пусто $gap", gap < 30.dp)
         }
     }
 

@@ -17,6 +17,7 @@ android {
 
 dependencies {
     api(project(":translation"))
+    api(project(":words"))
     implementation(libs.serialization.json)
     testImplementation(libs.junit)
 }

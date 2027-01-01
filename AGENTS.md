@@ -2,6 +2,7 @@
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) describes the modules. `translation` and `youtube` must stay free of Android classes, `playback` must not know about sites.
 - The desktop version is the model for behavior and texts. Check it before inventing something.
+- Texts in the code are in Russian and go through `tr("…")`, values take the places of `{}`. English ones are in `words/src/main/kotlin/English.kt`, and `WordsTest` fails if one is missing. Lists and enums are created once, so translate their texts where they are shown.
 - Build screens from [Bitrix UI Compose](https://github.com/0xDEADCA7/Bitrix-UI-Compose). If a component is missing, add it there instead of drawing it here.
 - Change `State` only in `Engine`, `Cinema` and `Updater`, on the main thread. Every network request goes through `Network.http`, otherwise it would bypass the proxy.
 - `Yandex.kt` repeats `yandex.rs` of the desktop version. `YandexTest` compares the bytes of a request.

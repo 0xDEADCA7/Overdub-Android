@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import app.overdub.engine.Engine
 import app.overdub.engine.State
 import app.overdub.translation.HOSTINGS
+import app.overdub.words.tr
 import bitrix.ui.Bitrix
 import bitrix.ui.Gap
 import bitrix.ui.Icon
@@ -39,7 +40,7 @@ internal fun Hostings(engine: Engine, state: State) {
     // После правки хостинга возвращаются к раскрытому списку.
     var isOpen by remember { mutableStateOf(state.editing != null) }
     val turn by animateFloatAsState(if (isOpen) 90f else -90f)
-    Setting("Хостинг", Modifier.clickable(null, null, role = Role.DropdownList) { isOpen = !isOpen }) {
+    Setting(tr("Хостинг"), Modifier.clickable(null, null, role = Role.DropdownList) { isOpen = !isOpen }) {
         // Стрелка стоит под стрелками выпадающих списков.
         Row(Modifier.padding(end = 10.dp), Arrangement.spacedBy(Gap), Alignment.CenterVertically) {
             Text(state.hosting.title, color = Bitrix.tokens.muted)
@@ -58,7 +59,7 @@ internal fun Hostings(engine: Engine, state: State) {
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(hosting.title, weight = FontWeight.Medium)
-                            val note = listOf(hosting.host, hosting.term).filter { it.isNotEmpty() && it != hosting.title }.joinToString(" · ")
+                            val note = listOf(hosting.host, tr(hosting.term)).filter { it.isNotEmpty() && it != hosting.title }.joinToString(" · ")
                             if (note.isNotEmpty()) Text(note, size = 13.sp, color = Bitrix.tokens.muted)
                         }
                         if (hosting.id == state.hosting.id) Icon(Icon.Check, size = 16.dp)
@@ -67,8 +68,8 @@ internal fun Hostings(engine: Engine, state: State) {
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Small("Добавить") { engine.editHosting(null) }
-                if (!state.hostings.containsAll(HOSTINGS)) Small("Вернуть стандартные", onClick = engine::restoreHostings)
+                Small(tr("Добавить")) { engine.editHosting(null) }
+                if (!state.hostings.containsAll(HOSTINGS)) Small(tr("Вернуть стандартные"), onClick = engine::restoreHostings)
             }
         }
     }

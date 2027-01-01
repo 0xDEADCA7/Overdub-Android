@@ -1,5 +1,6 @@
 package app.overdub.translation
 
+import app.overdub.words.tr
 import java.io.File
 import java.io.IOException
 import kotlin.time.Duration.Companion.minutes
@@ -28,7 +29,7 @@ class Order(val from: String, val to: String, val hosting: Hosting, val token: S
 class Voice(val address: String, val link: String, val lively: Boolean)
 
 /** Яндекс не принял вход: его нужно выполнить заново. */
-class AuthRequired : IOException("Для живых голосов нужно заново войти в Яндекс")
+class AuthRequired : IOException(tr("Для живых голосов нужно заново войти в Яндекс"))
 
 /** Добивается от Яндекса озвучки. Если он не берёт запись по ссылке, отправляет ему звук. */
 class Translator(private val yandex: Yandex, private val uploader: Uploader) {
@@ -37,8 +38,8 @@ class Translator(private val yandex: Yandex, private val uploader: Uploader) {
      * [sound] готовит звук для отправки, его зовут, только когда без этого не обойтись.
      */
     suspend fun voice(page: String?, duration: Double, order: Order, sound: suspend () -> File, onStage: (Stage) -> Unit): Voice {
-        if (duration > LIMIT) throw IOException("Яндекс переводит записи не длиннее 4 часов")
-        if (order.from == order.to) throw IOException("Язык оригинала и язык перевода совпадают")
+        if (duration > LIMIT) throw IOException(tr("Яндекс переводит записи не длиннее 4 часов"))
+        if (order.from == order.to) throw IOException(tr("Язык оригинала и язык перевода совпадают"))
         var token = order.token
         var onPage = page != null
         var link = page
@@ -55,10 +56,10 @@ class Translator(private val yandex: Yandex, private val uploader: Uploader) {
                 }
                 else -> when {
                     onPage -> onPage = false
-                    reply !is Reply.Refused -> throw IOException("Яндекс не смог озвучить эту запись")
+                    reply !is Reply.Refused -> throw IOException(tr("Яндекс не смог озвучить эту запись"))
                     // Отказ привязан к ссылке, поэтому для повтора нужна новая.
                     !retried && "позже" in reply.reason -> retried = true
-                    else -> throw IOException("Яндекс отказался переводить: ${reply.reason}")
+                    else -> throw IOException(tr("Яндекс отказался переводить: {}", tr(reply.reason)))
                 }
             }
         }
@@ -72,10 +73,10 @@ class Translator(private val yandex: Yandex, private val uploader: Uploader) {
             val tracks = runInterruptible(Dispatchers.IO) { yandex.subtitles(link, order.from) }
             if (tracks != null) {
                 val track = tracks.find { it.translatedLanguage == order.to && it.translatedUrl.isNotEmpty() }
-                    ?: throw IOException("Яндекс их не сделал")
+                    ?: throw IOException(tr("Яндекс их не сделал"))
                 return toSrt(runInterruptible(Dispatchers.IO) { yandex.text(track.translatedUrl) })
             }
-            if (started.elapsedNow() > 1.minutes) throw IOException("Яндекс не успел их сделать")
+            if (started.elapsedNow() > 1.minutes) throw IOException(tr("Яндекс не успел их сделать"))
             delay(5.seconds)
         }
     }
@@ -103,7 +104,7 @@ class Translator(private val yandex: Yandex, private val uploader: Uploader) {
             }
             delay(pause.seconds)
         }
-        throw IOException("Яндекс не закончил перевод за час")
+        throw IOException(tr("Яндекс не закончил перевод за час"))
     }
 }
 

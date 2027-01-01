@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import app.overdub.words.tr
 import bitrix.ui.Bitrix
 import bitrix.ui.Button
 import bitrix.ui.Card
@@ -34,24 +35,24 @@ internal fun HostingHelp(onClose: () -> Unit) {
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
         CompositionLocalProvider(LocalDensity provides density) {
             Card(Modifier.padding(Edge)) {
-                Text("Как добавить хостинг", Modifier.semantics { heading() }, 20.sp, FontWeight.SemiBold)
+                Text(tr("Как добавить хостинг"), Modifier.semantics { heading() }, 20.sp, FontWeight.SemiBold)
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(16.dp)) {
-                    Part("Зачем это") {
-                        Words("Чтобы перевести твой файл, Яндексу нужна ссылка на него. Поэтому Overdub загружает звук на сайт для файлов, то есть на хостинг. Если стандартные не подходят, добавь свой.")
+                    Part(tr("Зачем это")) {
+                        Words(tr("Чтобы перевести твой файл, Яндексу нужна ссылка на него. Поэтому Overdub загружает звук на сайт для файлов, то есть на хостинг. Если стандартные не подходят, добавь свой."))
                     }
-                    Part("Готовой командой") {
+                    Part(tr("Готовой командой")) {
                         STEPS.forEachIndexed { index, step ->
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("${index + 1}", Modifier.width(10.dp), color = Bitrix.tokens.muted)
-                                Words(step)
+                                Words(tr(step))
                             }
                         }
                     }
-                    Part("Если команды на сайте нет") {
-                        Words("Открой «Конструктор» и перенеси в него данные со страницы «API». Часто хватает одного адреса, а ключ и куки нужны, только если сайт их требует.")
+                    Part(tr("Если команды на сайте нет")) {
+                        Words(tr("Открой «Конструктор» и перенеси в него данные со страницы «API». Часто хватает одного адреса, а ключ и куки нужны, только если сайт их требует."))
                     }
                 }
-                Button("Понятно", onClose, Modifier.padding(top = 8.dp).fillMaxWidth(), Kind.Main, 48.dp)
+                Button(tr("Понятно"), onClose, Modifier.padding(top = 8.dp).fillMaxWidth(), Kind.Main, 48.dp)
             }
         }
     }

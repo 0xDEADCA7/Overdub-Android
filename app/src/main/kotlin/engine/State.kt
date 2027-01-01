@@ -14,6 +14,7 @@ import app.overdub.translation.HOSTINGS
 import app.overdub.translation.Hosting
 import app.overdub.translation.Login
 import app.overdub.translation.Stage
+import app.overdub.words.tr
 import app.overdub.youtube.PlaylistLink
 
 /** Чем занята работа. [part] от 0 до 1, если долю можно посчитать. */
@@ -22,18 +23,18 @@ data class Progress(val label: String, val part: Float? = null) {
 
     companion object {
         fun of(stage: Stage) = when (stage) {
-            Stage.Opening -> Progress("Открываю ссылку")
-            is Stage.Downloading -> Progress("Яндекс не берёт ссылку, достаю звук", stage.part)
-            is Stage.Preparing -> Progress("Готовлю звук", stage.part)
-            is Stage.Uploading -> Progress(UPLOADING, stage.part)
+            Stage.Opening -> Progress(tr("Открываю ссылку"))
+            is Stage.Downloading -> Progress(tr("Яндекс не берёт ссылку, достаю звук"), stage.part)
+            is Stage.Preparing -> Progress(tr("Готовлю звук"), stage.part)
+            is Stage.Uploading -> Progress(tr(UPLOADING), stage.part)
             is Stage.Translating -> Progress(
                 when (val seconds = stage.seconds) {
-                    null -> "Яндекс переводит"
-                    in 0..59 -> "Яндекс переводит, осталось около $seconds с"
-                    else -> "Яндекс переводит, осталось около ${(seconds + 59) / 60} мин"
+                    null -> tr("Яндекс переводит")
+                    in 0..59 -> tr("Яндекс переводит, осталось около {} с", seconds)
+                    else -> tr("Яндекс переводит, осталось около {} мин", (seconds + 59) / 60)
                 },
             )
-            Stage.Subtitles -> Progress("Забираю субтитры")
+            Stage.Subtitles -> Progress(tr("Забираю субтитры"))
         }
     }
 }
