@@ -166,9 +166,9 @@ private fun OwnHosting(engine: Engine, state: State) {
             check == Check.Running -> "Отправляю пробный файл" to t.muted
             check == Check.Done -> "Работает" to t.ink
             check is Check.Failed -> check.error to t.error
-            else -> "" to t.muted
+            else -> "Например, https://litterbox.catbox.moe/resources/internals/api.php reqtype=fileupload time=1h fileToUpload" to t.muted
         }
-        if (words.isNotEmpty()) Text(words, size = 14.sp, color = color, lines = 5)
+        Text(words, size = 14.sp, color = color, lines = 5)
     }
 }
 
