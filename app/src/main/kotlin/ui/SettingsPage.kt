@@ -87,7 +87,6 @@ private fun Files(engine: Engine, state: State) {
 
 @Composable
 private fun Playback(engine: Engine, state: State) {
-    Volume("Оригинал под голосом", state.prefs.ducked) { value -> engine.changePrefs { it.copy(ducked = value) } }
     Setting("Включать следующий ролик") {
         Switch(state.prefs.autoplay, { on -> engine.changePrefs { it.copy(autoplay = on) } }, "Включать следующий ролик")
     }

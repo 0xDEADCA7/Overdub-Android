@@ -37,7 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.overdub.engine.Engine
@@ -184,7 +183,7 @@ private fun Settings(engine: Engine, state: State) = BitrixTheme(Bitrix.tokens.c
     }
     // Строка остаётся на месте, чтобы экран не прыгал под пальцем.
     if (prefs.voiceOver) {
-        Volume("Громкость", prefs.volume, Modifier.height(ROW), NAMES) { volume -> engine.changePrefs { it.copy(volume = volume) } }
+        Volume(prefs.volume) { volume -> engine.changePrefs { it.copy(volume = volume) } }
     } else {
         Line("Громкость") { Text("Без оригинала", width, color = Bitrix.tokens.muted) }
     }
@@ -216,11 +215,11 @@ private fun Line(title: String, note: String = "", control: @Composable () -> Un
     }
 
 @Composable
-internal fun Volume(name: String, value: Float, modifier: Modifier = Modifier, nameWidth: Dp = 104.dp, onChange: (Float) -> Unit) =
-    Row(modifier.fillMaxWidth().heightIn(min = 50.dp), Arrangement.spacedBy(Gap), Alignment.CenterVertically) {
-        Text(name, Modifier.width(nameWidth), weight = FontWeight.Medium, lines = 2)
+private fun Volume(value: Float, onChange: (Float) -> Unit) =
+    Row(Modifier.fillMaxWidth().height(ROW), Arrangement.spacedBy(Gap), Alignment.CenterVertically) {
+        Text("Громкость", Modifier.width(NAMES), weight = FontWeight.Medium)
         // Дорожка начинается с отступа под ручку, сдвиг ставит её вровень с соседними строками.
-        Slider(value, onChange, name, Modifier.weight(1f).offset(x = (-12).dp), step = 0.01f)
+        Slider(value, onChange, "Громкость оригинала", Modifier.weight(1f).offset(x = (-12).dp), step = 0.01f)
         Text("${(value * 100).roundToInt()} %", Modifier.width(40.dp), weight = FontWeight.Medium, align = TextAlign.End)
     }
 
