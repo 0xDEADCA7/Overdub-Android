@@ -6,8 +6,7 @@ import android.view.SurfaceView
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -32,12 +31,16 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -57,6 +60,7 @@ import app.overdub.engine.State
 import app.overdub.engine.Status
 import app.overdub.engine.Watching
 import app.overdub.playback.DubPlayer
+import app.overdub.playback.SKIP
 import bitrix.ui.Bitrix
 import bitrix.ui.BitrixTheme
 import bitrix.ui.Button
@@ -70,6 +74,7 @@ import bitrix.ui.Slider
 import bitrix.ui.Spinner
 import bitrix.ui.Text
 import java.util.Locale
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 
 /** Что сейчас делает плеер. */
@@ -117,6 +122,37 @@ private class Playing(val dub: DubPlayer) {
         if (isOn) player.pause() else player.play()
     }
 
+    /** Что только что сделал жест. Видно недолго. */
+    var hint by mutableStateOf<String?>(null)
+    var hints by mutableIntStateOf(0)
+    private var skipped = 0
+    private var usual: Float? = null
+
+    /** Перематывает на [seconds]. Несколько нажатий подряд складываются. */
+    fun skip(seconds: Int) {
+        if (duration == 0.0) return
+        skipped = if (hint != null && skipped * seconds > 0) skipped + seconds else seconds
+        position = (dub.position + seconds).coerceIn(0.0, duration)
+        dub.player.seekTo((position * 1000).toLong())
+        hint = (if (skipped > 0) "+" else "−") + "${abs(skipped)} с"
+        hints++
+    }
+
+    /** Ускоряет ролик, пока держат палец. */
+    fun hurry() {
+        if (!isOn) return
+        usual = dub.player.playbackParameters.speed
+        dub.player.setPlaybackSpeed(2f)
+        skipped = 0
+        hint = "2×"
+    }
+
+    fun calm() {
+        usual?.let(dub.player::setPlaybackSpeed) ?: return
+        usual = null
+        hint = null
+    }
+
     fun seek() {
         dragged?.let {
             position = it * duration
@@ -133,6 +169,13 @@ fun PlayerScreen(engine: Engine, state: State, watching: Watching) {
     var subtitles by rememberSaveable { mutableStateOf(false) }
     val playing = watching.dub?.let { dub -> remember(dub) { Playing(dub) } }
     if (playing != null) Follow(playing)
+    SmallWindow(playing?.shape ?: 0f, playing?.isOn == true)
+    if (isInSmallWindow()) {
+        return Box(Modifier.fillMaxSize().background(Color.Black), Alignment.Center) {
+            if (playing != null) Picture(playing)
+            if (playing?.isWaiting != false) Spinner("Загружаю ролик", size = 40.dp)
+        }
+    }
     Fullscreen(fullscreen, (playing?.shape ?: 0f) >= 1f)
     BackHandler(fullscreen) { fullscreen = false }
     val item = state.item(watching.id)
@@ -235,17 +278,8 @@ private fun Fullscreen(on: Boolean, wide: Boolean) {
 @Composable
 private fun Screen(engine: Engine, state: State, watching: Watching, playing: Playing?, subtitles: Boolean, covered: Int, onTap: () -> Unit) {
     val t = Bitrix.tokens
-    Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Пауза", onClick = onTap), Alignment.Center) {
-        if (playing != null) {
-            key(playing) {
-                AndroidView(
-                    { SurfaceView(it).also(playing.dub.player::setVideoSurfaceView) },
-                    // Без обрезки SurfaceView стирает всё, что нарисовано вокруг него.
-                    Modifier.aspectRatio(playing.shape.takeIf { it > 0 } ?: (16f / 9)).clipToBounds(),
-                    update = { it.keepScreenOn = playing.isOn },
-                )
-            }
-        }
+    Box(Modifier.fillMaxSize().gestures(playing, onTap), Alignment.Center) {
+        if (playing != null) Picture(playing)
         val problem = watching.error ?: playing?.error
         when {
             problem != null -> Message(problem, t.error)
@@ -254,7 +288,56 @@ private fun Screen(engine: Engine, state: State, watching: Watching, playing: Pl
         }
         if (subtitles && playing != null) watching.cues?.at(playing.position)?.let { Caption(it, covered) }
         Offer(engine, state, watching.follow)
+        if (playing != null) Hint(playing)
     }
+}
+
+@Composable
+private fun Picture(playing: Playing) = key(playing) {
+    AndroidView(
+        { SurfaceView(it).also(playing.dub.player::setVideoSurfaceView) },
+        // Без обрезки SurfaceView стирает всё, что нарисовано вокруг него.
+        Modifier.aspectRatio(playing.shape.takeIf { it > 0 } ?: (16f / 9)).clipToBounds(),
+        update = { it.keepScreenOn = playing.isOn },
+    )
+}
+
+/** Двойное нажатие слева и справа перематывает, удержание ускоряет. */
+@Composable
+private fun Modifier.gestures(playing: Playing?, onTap: () -> Unit): Modifier {
+    val tap by rememberUpdatedState(onTap)
+    return semantics {
+        onClick("Пауза") {
+            tap()
+            true
+        }
+    }.pointerInput(playing) {
+        detectTapGestures(
+            onPress = {
+                tryAwaitRelease()
+                playing?.calm()
+            },
+            onTap = { tap() },
+            onLongPress = { playing?.hurry() },
+            onDoubleTap = { playing?.skip(if (it.x < size.width / 2) -SKIP else SKIP) },
+        )
+    }
+}
+
+@Composable
+private fun BoxScope.Hint(playing: Playing) {
+    LaunchedEffect(playing.hints) {
+        delay(HINT)
+        if (playing.hint != "2×") playing.hint = null
+    }
+    val words = playing.hint ?: return
+    Text(
+        words,
+        Modifier.align(Alignment.TopCenter).displayCutoutPadding().padding(top = Edge).background(Color.Black.copy(alpha = 0.63f), RoundedCornerShape(12.dp)).padding(14.dp, 7.dp),
+        16.sp,
+        FontWeight.SemiBold,
+        Color.White,
+    )
 }
 
 @Composable
@@ -340,7 +423,7 @@ private fun Volumes(engine: Engine, state: State, dub: DubPlayer) {
     var translation by remember(dub) { mutableFloatStateOf(mixer.translation) }
     Level("Оригинал", original) { original = it; mixer.original = it }
     Level("Перевод", translation) { translation = it; mixer.translation = it }
-    // Этот ползунок есть и в настройках, а значение у них одно.
+    // Уровень один на все ролики, с ним же ролик и скачается.
     Level("Оригинал под голосом", state.prefs.ducked) { value -> mixer.ducked = value; engine.changePrefs { it.copy(ducked = value) } }
 }
 
@@ -378,3 +461,6 @@ private val SPEEDS = listOf(0.75f to "0.75×", 1f to "1×", 1.25f to "1.25×", 1
 
 /** Через сколько миллисекунд покоя управление прячется во весь экран. */
 private const val IDLE = 3000L
+
+/** Сколько миллисекунд видно, на сколько перемотал жест. */
+private const val HINT = 800L

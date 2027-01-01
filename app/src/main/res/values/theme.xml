@@ -3,6 +3,8 @@
     <color name="background">#0A0A0A</color>
     <color name="plate">#F4F4F4</color>
 
+    <string name="player">Плеер</string>
+
     <style name="Overdub" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
     </style>

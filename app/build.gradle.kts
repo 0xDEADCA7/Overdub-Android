@@ -36,6 +36,7 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.coroutines)
     implementation(libs.lifecycle.compose)
+    implementation(libs.media3.session)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.test)
     testImplementation(libs.robolectric)

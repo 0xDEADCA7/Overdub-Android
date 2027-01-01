@@ -69,6 +69,10 @@ class YouTube(private val http: OkHttpClient) {
 fun isVideoLink(link: String): Boolean =
     runCatching { ServiceList.YouTube.streamLHFactory.acceptUrl(link.trim()) }.getOrDefault(false)
 
+/** Обложка ролика, если [link] ведёт на YouTube. */
+fun cover(link: String): String? =
+    runCatching { "https://i.ytimg.com/vi/${ServiceList.YouTube.streamLHFactory.fromUrl(link).id}/hqdefault.jpg" }.getOrNull()
+
 private fun page(id: String) = "https://youtu.be/$id"
 
 private fun Stream.playable() = isUrl && deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP

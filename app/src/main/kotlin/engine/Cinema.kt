@@ -1,7 +1,10 @@
 package app.overdub.engine
 
 import android.net.Uri
+import android.os.PowerManager
 import androidx.media3.common.Player
+import app.overdub.Remote
+import app.overdub.playback.About
 import app.overdub.playback.DubPlayer
 import app.overdub.playback.Web
 import app.overdub.storage.Entry
@@ -10,6 +13,7 @@ import app.overdub.storage.Stream
 import app.overdub.translation.Cues
 import app.overdub.youtube.BROWSER
 import app.overdub.youtube.PART
+import app.overdub.youtube.cover
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -21,12 +25,25 @@ class Cinema(private val engine: Engine) {
     private val web = Web(engine.network.http, BROWSER, PART)
     private var show: Job? = null
 
+    /** Управление с экрана блокировки и из шторки. */
+    val remote = Remote(engine.context, engine.network.http)
+
+    /** Прошлый ролик. Живёт, пока открывается следующий: без него пропало бы управление, а с ним и работа в фоне. */
+    private var previous: DubPlayer? = null
+
+    /** Не даёт телефону заснуть между роликами. Пока ролик играет, об этом заботится сам плеер. */
+    private val lock = engine.context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "overdub:next")
+        .apply { setReferenceCounted(false) }
+
     fun open(id: Long) {
         val item = engine.state.value.item(id) ?: return
         val entry = item.entry ?: return
         // Следующий ролик из пачки перенимает то, что зритель настроил в прошлом.
         val last = engine.state.value.watching?.dub?.let { Taste(it.player.playbackParameters.speed, it.mixer?.original, it.mixer?.translation) }
-        close()
+        finish()?.let {
+            previous?.close()
+            previous = it
+        }
         engine.change { it.copy(watching = Watching(id, entry.title)) }
         show = engine.scope.launch {
             try {
@@ -37,27 +54,34 @@ class Cinema(private val engine: Engine) {
                     it.ducked = engine.state.value.prefs.ducked
                 }
                 last?.let { dub.player.setPlaybackSpeed(it.speed) }
+                if (!engine.news.isSeen) dub.showPicture(false)
                 change { it.copy(dub = dub) }
+                remote.show(dub.player)
+                forgetPrevious()
+                lock.release()
                 val cues = engine.readSubtitles(id)?.let(::Cues)?.takeUnless(Cues::isEmpty)
                 change { it.copy(cues = cues) }
                 attend(id, dub)
             } catch (error: Exception) {
-                if (!isCancelled()) change { it.copy(error = explain(error)) }
+                if (isCancelled()) return@launch
+                lock.release()
+                change { it.copy(error = explain(error)) }
             }
         }
     }
 
     private suspend fun load(entry: Entry, hasFile: Boolean): DubPlayer {
         val stream = entry.live
+        val about = About(entry.title, (entry.source as? Source.Link)?.let { cover(it.address) }?.let(Uri::parse))
         // В скачанном ролике озвучка уже сведена со звуком.
         if (stream == null) {
             check(hasFile)
-            return DubPlayer(engine.context, web, listOf(Uri.parse(entry.saved)), null, entry.position)
+            return DubPlayer(engine.context, web, about, listOf(Uri.parse(entry.saved)), null, entry.position)
         }
         val fresh = refresh(entry, stream)
         val voice = engine.work.voice(fresh.voice)
         engine.scope.launch(Dispatchers.IO) { runCatching(voice::decode) }
-        return DubPlayer(engine.context, web, fresh.tracks.map(Uri::parse), voice, entry.position)
+        return DubPlayer(engine.context, web, about, fresh.tracks.map(Uri::parse), voice, entry.position)
     }
 
     /** YouTube выдаёт адреса только для нынешнего подключения: после смены Wi-Fi на мобильную сеть нужны новые. */
@@ -90,6 +114,8 @@ class Cinema(private val engine: Engine) {
         when {
             !ended -> if (follow != Follow.No) change { it.copy(follow = Follow.No) }
             follow != Follow.No -> Unit
+            // Отказаться некому: экран погашен или приложение свёрнуто.
+            !engine.news.isSeen -> follow(next.id, next.name)
             else -> {
                 for (left in PAUSE downTo 1) {
                     change { it.copy(follow = Follow.Soon(next.id, next.name, left)) }
@@ -102,6 +128,7 @@ class Cinema(private val engine: Engine) {
     }
 
     private fun follow(id: Long, title: String) {
+        lock.acquire(LIMIT)
         change { it.copy(follow = Follow.Opening(id, title)) }
         // Открывает следующий ролик не эта корутина: вместе с прошлым роликом закончится и она.
         engine.scope.launch { engine.watch(id) }
@@ -116,22 +143,51 @@ class Cinema(private val engine: Engine) {
     }
 
     fun close() {
+        val dub = finish()
+        engine.change { it.copy(watching = null) }
+        remote.hide()
+        dub?.close()
+        forgetPrevious()
+        lock.release()
+    }
+
+    /** Заканчивает просмотр и отдаёт плеер, который ещё надо закрыть. */
+    private fun finish(): DubPlayer? {
         show?.cancel()
+        val watching = engine.state.value.watching ?: return null
+        (watching.follow as? Follow.Opening)?.let { engine.forgetPlans(it.id) }
+        return watching.dub?.also {
+            mark(watching.id, it)
+            it.player.pause()
+            it.showPicture(false)
+        }
+    }
+
+    private fun forgetPrevious() {
+        previous?.close()
+        previous = null
+    }
+
+    /** Приложение свернули или погасили экран. Дальше ролик играет без картинки. */
+    fun leave() {
         val watching = engine.state.value.watching ?: return
         watching.dub?.let {
             mark(watching.id, it)
-            it.close()
+            it.showPicture(false)
         }
-        (watching.follow as? Follow.Opening)?.let { engine.forgetPlans(it.id) }
-        engine.change { it.copy(watching = null) }
     }
 
-    /** Приложение свернули. В этой версии плеер в фоне не играет. */
-    fun leave() {
-        val watching = engine.state.value.watching ?: return
-        watching.dub?.player?.pause()
-        watching.dub?.let { mark(watching.id, it) }
+    /** Приложение снова на экране. */
+    fun back() {
+        engine.state.value.watching?.dub?.showPicture(true)
     }
+
+    fun pause() {
+        engine.state.value.watching?.dub?.player?.pause()
+    }
+
+    /** Играет ли сейчас ролик, на который есть смысл смотреть в окошке. */
+    val isShowing get() = engine.state.value.watching?.dub?.player?.let { it.isPlaying && it.videoSize.height > 0 } == true
 
     /** Записывает в историю место, на котором сейчас ролик. */
     private fun mark(id: Long, dub: DubPlayer) {
@@ -154,3 +210,6 @@ private const val AHEAD = 300.0
 
 /** Сколько секунд ждать перед следующим роликом, чтобы его успели отменить. */
 private const val PAUSE = 5
+
+/** Сколько миллисекунд следующий ролик может открываться с погашенным экраном: адреса обновляются минутами. */
+private const val LIMIT = 10 * 60_000L
