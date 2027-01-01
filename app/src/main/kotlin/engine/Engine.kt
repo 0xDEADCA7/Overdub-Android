@@ -342,7 +342,7 @@ class Engine(internal val context: Context) {
                 throw error
             }
             if (error is AuthRequired) signOut()
-            changeItem(id) { it.copy(status = Status.Failed(explain(error))) }
+            changeItem(id) { it.copy(status = Status.Failed(explain(error, (it.status as? Status.Running)?.progress?.words))) }
             if (isNew) state.value.item(id)?.let { news.add(it.name, false, state.value) }
             return
         }

@@ -1,8 +1,10 @@
 package app.overdub
 
 import app.overdub.engine.Item
+import app.overdub.engine.Progress
 import app.overdub.engine.Status
 import app.overdub.engine.bookmark
+import app.overdub.engine.explain
 import app.overdub.engine.fileName
 import app.overdub.engine.following
 import app.overdub.engine.isNewer
@@ -14,6 +16,8 @@ import app.overdub.storage.ProxyMode
 import app.overdub.storage.Source
 import java.io.IOException
 import java.net.Proxy
+import java.net.SocketException
+import javax.net.ssl.SSLException
 import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -93,5 +97,18 @@ class RulesTest {
         val page = "https://github.com/0xDEADCA7/Overdub-Android/releases"
         assertEquals("1.2.3", tagged("$page/tag/v1.2.3"))
         for (other in listOf(page, "$page/tag/v1.2.3-beta", "$page/tag/1.2.3", "https://evil.example/releases/tag/v1.2.3")) assertEquals(other, null, tagged(other))
+    }
+
+    @Test
+    fun `lost connection names the step and the site`() {
+        val lost = runCatching { Network().http.newCall(Request.Builder().url("https://missing.invalid/").build()).execute() }.exceptionOrNull()!!
+        assertEquals(
+            "Связь оборвалась на шаге «Загружаю на хостинг: 45 %». Сайт missing.invalid не нашёлся. Выбери другой хостинг или попробуй с VPN, а если он включён, то без него",
+            explain(lost, Progress("Загружаю на хостинг", 0.45f).words),
+        )
+        assertTrue(explain(SiteError("a.b", SSLException("handshake"))).startsWith("Сайт a.b не установил защищённое соединение."))
+        assertTrue(explain(SocketException("Connection reset")).startsWith("Сайт оборвал соединение."))
+        // Отказ самого сайта это не обрыв связи, и шаг ни при чём.
+        assertEquals("Хостинг отказал", explain(IOException("Хостинг отказал"), "Загружаю"))
     }
 }

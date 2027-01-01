@@ -51,7 +51,11 @@ class Network {
         }
         .addInterceptor { chain ->
             if (route == Route.Broken) throw IOException("В настройках выбран свой прокси, но его адрес не указан или написан с ошибкой")
-            chain.proceed(chain.request())
+            try {
+                chain.proceed(chain.request())
+            } catch (error: IOException) {
+                throw SiteError(chain.request().url.host, error)
+            }
         }
         .build()
 
@@ -93,6 +97,9 @@ class Network {
             .map { it.first }
     }
 }
+
+/** Запрос к [site] не удался из-за связи. Сами ошибки Java сайт не называют. */
+class SiteError(val site: String, override val cause: IOException) : IOException(cause.message, cause)
 
 /** Понимает адрес со схемой и без неё, а ещё вид `адрес:порт:логин:пароль`, в котором прокси обычно продают. */
 class ProxyAddress(val type: Proxy.Type, val host: String, val port: Int, val login: String?, val password: String?) {

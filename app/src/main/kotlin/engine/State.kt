@@ -25,7 +25,7 @@ data class Progress(val label: String, val part: Float? = null) {
             Stage.Opening -> Progress("Открываю ссылку")
             is Stage.Downloading -> Progress("Яндекс не берёт ссылку, достаю звук", stage.part)
             is Stage.Preparing -> Progress("Готовлю звук", stage.part)
-            is Stage.Uploading -> Progress("Загружаю на хостинг", stage.part)
+            is Stage.Uploading -> Progress(UPLOADING, stage.part)
             is Stage.Translating -> Progress(
                 when (val seconds = stage.seconds) {
                     null -> "Яндекс переводит"
@@ -37,6 +37,8 @@ data class Progress(val label: String, val part: Float? = null) {
         }
     }
 }
+
+internal const val UPLOADING = "Загружаю на хостинг"
 
 sealed interface Status {
     data object Queued : Status
