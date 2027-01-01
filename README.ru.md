@@ -12,7 +12,7 @@
 &nbsp;
 <a href="https://github.com/0xDEADCA7/Overdub/blob/main/README.ru.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/ru-windows-dark.png"><img alt="Версия для Windows" src="docs/ru-windows.png" height="48"></picture></a>
 
-Бесплатно &nbsp;·&nbsp; Android 8 и новее
+Бесплатно &nbsp;·&nbsp; Android 8 и новее &nbsp;·&nbsp; На русском и английском
 
 <a href="README.md">English</a> &nbsp;·&nbsp; <strong>Русский</strong>
 
@@ -22,9 +22,9 @@
 
 <table>
   <tr>
-    <td width="33%"><img alt="Главный экран: место для файлов, поле для ссылки и настройки перевода" src="docs/main.png"></td>
-    <td width="33%"><img alt="Очередь: два ролика готовы, третий переводится, четвёртый ждёт" src="docs/queue.png"></td>
-    <td width="33%"><img alt="Плеер с субтитрами и отдельной громкостью оригинала и перевода" src="docs/player.png"></td>
+    <td width="33%"><img alt="Главный экран: место для файлов, поле для ссылки и настройки перевода" src="docs/ru-main.png"></td>
+    <td width="33%"><img alt="Очередь: два ролика готовы, третий переводится, четвёртый ждёт" src="docs/ru-queue.png"></td>
+    <td width="33%"><img alt="Плеер с субтитрами и отдельной громкостью оригинала и перевода" src="docs/ru-player.png"></td>
   </tr>
   <tr>
     <td align="center"><strong>1. Добавь ролик</strong><br>Ссылку или файл с телефона</td>

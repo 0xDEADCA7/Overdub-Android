@@ -12,7 +12,7 @@ Paste a link or pick a file, and in a few minutes the video speaks a language yo
 &nbsp;
 <a href="https://github.com/0xDEADCA7/Overdub"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/en-windows-dark.png"><img alt="Windows version" src="docs/en-windows.png" height="48"></picture></a>
 
-Free &nbsp;·&nbsp; Android 8 and newer &nbsp;·&nbsp; Interface in Russian
+Free &nbsp;·&nbsp; Android 8 and newer &nbsp;·&nbsp; In English and Russian
 
 <strong>English</strong> &nbsp;·&nbsp; <a href="README.ru.md">Русский</a>
 
@@ -22,9 +22,9 @@ Free &nbsp;·&nbsp; Android 8 and newer &nbsp;·&nbsp; Interface in Russian
 
 <table>
   <tr>
-    <td width="33%"><img alt="Main screen with a place for files, a link field and translation settings" src="docs/main.png"></td>
-    <td width="33%"><img alt="Queue with two finished videos, a third one in progress and a fourth one waiting" src="docs/queue.png"></td>
-    <td width="33%"><img alt="Player with subtitles and separate volume for the original and the translation" src="docs/player.png"></td>
+    <td width="33%"><img alt="Main screen with a place for files, a link field and translation settings" src="docs/en-main.png"></td>
+    <td width="33%"><img alt="Queue with two finished videos, a third one in progress and a fourth one waiting" src="docs/en-queue.png"></td>
+    <td width="33%"><img alt="Player with separate volume for the original and the translation" src="docs/en-player.png"></td>
   </tr>
   <tr>
     <td align="center"><strong>1. Add a video</strong><br>A link or a file on your phone</td>
@@ -50,7 +50,7 @@ It understands English, Russian, Chinese, Korean, Japanese, German, French, Span
 
 1. [Download the APK](https://github.com/0xDEADCA7/Overdub-Android/releases/latest/download/overdub.apk) on your phone and open it. Android will ask you to allow installing apps from your browser.
 2. Paste a YouTube link or pick a file.
-3. Press **Перевести** (Translate). The video appears in the queue, and you can minimize the app.
+3. Press **Translate**. The video appears in the queue, and you can minimize the app.
 
 Later versions install from the settings of the app.
 
@@ -67,7 +67,7 @@ Overdub collects no statistics. Your history and settings stay on your phone, an
 
 <br>
 
-Some networks block or slow down file hostings. Open the settings, choose another one under **Хостинг** (Hosting) and retry the video. You can add your own hosting there too: paste a ready `curl` command or fill in the address, parameters, key and cookies.
+Some networks block or slow down file hostings. Open the settings, choose another one under **Hosting** and retry the video. You can add your own hosting there too: paste a ready `curl` command or fill in the address, parameters, key and cookies.
 
 </details>
 
@@ -76,7 +76,7 @@ Some networks block or slow down file hostings. Open the settings, choose anothe
 
 <br>
 
-This happens with music and very noisy recordings, and also when the wrong original language is chosen. Set **С языка** (From) to **Определить сам** (Detect), then add the video again.
+This happens with music and very noisy recordings, and also when the wrong original language is chosen. Set **From** to **Detect**, then add the video again.
 
 </details>
 
