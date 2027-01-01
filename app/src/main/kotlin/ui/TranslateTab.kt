@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.overdub.engine.Engine
@@ -57,7 +58,6 @@ import bitrix.ui.Gap
 import bitrix.ui.Icon
 import bitrix.ui.IconButton
 import bitrix.ui.Kind
-import bitrix.ui.Setting
 import bitrix.ui.Slider
 import bitrix.ui.Switch
 import bitrix.ui.Text
@@ -67,7 +67,7 @@ import kotlin.math.roundToInt
 @Composable
 fun TranslateTab(engine: Engine, state: State) {
     Column(Modifier.fillMaxSize().padding(horizontal = Edge)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = Gap), Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 4.dp), Arrangement.spacedBy(8.dp)) {
             Files(engine, state)
             LinkRow(engine)
             Card(rows = true) { Settings(engine, state) }
@@ -163,45 +163,49 @@ private fun Settings(engine: Engine, state: State) {
     val prefs = state.prefs
     Languages("Оригинал", SOURCE_LANGUAGES, prefs.from) { code -> engine.changePrefs { it.copy(from = code) } }
     Languages("Перевод", TARGET_LANGUAGES, prefs.to) { code -> engine.changePrefs { it.copy(to = code) } }
-    Wide("Звук") {
-        Choice(listOf("С оригиналом", "Только перевод"), if (prefs.voiceOver) 0 else 1, { choice -> engine.changePrefs { it.copy(voiceOver = choice == 0) } }, "Звук", Modifier.fillMaxWidth())
-    }
+    // Рядом с названием эти варианты не помещаются, а понятны и без него.
+    Line { Choice(listOf("С оригиналом", "Только перевод"), if (prefs.voiceOver) 0 else 1, { choice -> engine.changePrefs { it.copy(voiceOver = choice == 0) } }, "Звук", Modifier.fillMaxWidth()) }
     if (isLivelySupported(prefs.to)) {
-        Setting("Голоса") {
+        Line("Голоса") {
             Choice(listOf("Обычные", "Живые"), if (prefs.lively) 1 else 0, { choice -> engine.changePrefs { it.copy(lively = choice == 1) } }, "Голоса")
         }
     } else {
-        Setting("Голоса", note = "Обычные, живые есть только для русского")
+        Line("Голоса", "обычные, живые есть только для русского")
     }
     if (prefs.voiceOver) {
         Volume("Громкость оригинала", prefs.volume) { volume -> engine.changePrefs { it.copy(volume = volume) } }
     }
-    Setting("Субтитры") { Switch(prefs.subtitles, { on -> engine.changePrefs { it.copy(subtitles = on) } }, "Субтитры") }
-    Wide("Хостинг") {
-        Dropdown(Hosting.entries.map(Hosting::title), prefs.hosting.ordinal, { index -> engine.changePrefs { it.copy(hosting = Hosting.entries[index]) } }, "Хостинг", Modifier.fillMaxWidth())
+    Line("Субтитры") { Switch(prefs.subtitles, { on -> engine.changePrefs { it.copy(subtitles = on) } }, "Субтитры") }
+    Line("Хостинг", prefs.hosting.term) {
+        Dropdown(Hosting.entries.map(Hosting::title), prefs.hosting.ordinal, { index -> engine.changePrefs { it.copy(hosting = Hosting.entries[index]) } }, "Хостинг", Modifier.width(144.dp))
     }
 }
 
 @Composable
-private fun Languages(title: String, all: List<Pair<String, String>>, code: String, onPick: (String) -> Unit) = Setting(title) {
-    Dropdown(all.map { it.second }, all.indexOfFirst { it.first == code }.coerceAtLeast(0), { onPick(all[it].first) }, "Язык: ${title.lowercase()}", Modifier.width(188.dp))
+private fun Languages(title: String, all: List<Pair<String, String>>, code: String, onPick: (String) -> Unit) = Line(title) {
+    Dropdown(all.map { it.second }, all.indexOfFirst { it.first == code }.coerceAtLeast(0), { onPick(all[it].first) }, "Язык: ${title.lowercase()}", Modifier.width(180.dp))
 }
 
-/** Строка настроек, которой на телефоне мало места справа: управление стоит под названием. */
+/** Строка ниже, чем `Setting`: весь перевод должен помещаться на экран телефона без прокрутки. */
 @Composable
-internal fun Wide(title: String, control: @Composable () -> Unit) = Column(Modifier.padding(vertical = Gap), Arrangement.spacedBy(8.dp)) {
-    Text(title, weight = FontWeight.Medium)
-    control()
-}
-
-@Composable
-internal fun Volume(name: String, value: Float, onChange: (Float) -> Unit) = Column(Modifier.padding(top = Gap)) {
-    Row {
-        Text(name, Modifier.weight(1f), weight = FontWeight.Medium)
-        Text("${(value * 100).roundToInt()} %", weight = FontWeight.Medium)
+private fun Line(title: String = "", note: String = "", control: @Composable () -> Unit = {}) =
+    Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(vertical = 4.dp), Arrangement.spacedBy(Gap), Alignment.CenterVertically) {
+        if (title.isNotEmpty()) {
+            Column(Modifier.weight(1f)) {
+                Text(title, weight = FontWeight.Medium)
+                if (note.isNotEmpty()) Text(note, size = 13.sp, color = Bitrix.tokens.muted)
+            }
+        }
+        control()
     }
-    Slider(value, onChange, name, step = 0.01f)
-}
+
+@Composable
+internal fun Volume(name: String, value: Float, onChange: (Float) -> Unit) =
+    Row(Modifier.fillMaxWidth().heightIn(min = 50.dp), Arrangement.spacedBy(Gap), Alignment.CenterVertically) {
+        Text(name, Modifier.width(104.dp), weight = FontWeight.Medium, lines = 2)
+        Slider(value, onChange, name, Modifier.weight(1f), step = 0.01f)
+        Text("${(value * 100).roundToInt()} %", Modifier.width(40.dp), weight = FontWeight.Medium, align = TextAlign.End)
+    }
 
 @Composable
 private fun ActionButton(engine: Engine, state: State) {

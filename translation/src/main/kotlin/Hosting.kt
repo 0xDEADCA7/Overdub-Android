@@ -20,9 +20,9 @@ import okio.source
 
 /** Временные файлообменники: Яндексу нужна прямая ссылка, а не файл. Запись там доступна всем, у кого есть ссылка. */
 @Serializable
-enum class Hosting(val title: String, internal val limit: Long) {
-    TmpFiles("tmpfiles.org (хранит час)", 100L * 1024 * 1024),
-    Lain("pomf.lain.la (срок неизвестен)", 1024L * 1024 * 1024),
+enum class Hosting(val title: String, val term: String, internal val limit: Long) {
+    TmpFiles("tmpfiles.org", "хранит час", 100L * 1024 * 1024),
+    Lain("pomf.lain.la", "срок неизвестен", 1024L * 1024 * 1024),
 }
 
 class Uploader(http: OkHttpClient) {

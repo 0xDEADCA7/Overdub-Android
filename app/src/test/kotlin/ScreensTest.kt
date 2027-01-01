@@ -36,6 +36,16 @@ import bitrix.ui.BitrixTheme
 import bitrix.ui.Motion
 import java.io.File
 import java.net.ServerSocket
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -101,6 +111,26 @@ class ScreensTest {
 
     @Test
     fun player() = draw("player") { it.copy(items = items, watching = Watching(3, "Big Buck Bunny", follow = Follow.Soon(4, "Cosmos Laundromat", 4))) }
+
+    /** Размеры без строки состояния и кнопок навигации: телефон 393 на 851 и 360 на 780. */
+    @Test
+    fun `translation fits the screen`() {
+        var size by mutableStateOf(DpSize.Zero)
+        compose.setContent { BitrixTheme(motion = Motion.Off) { Box(Modifier.requiredSize(size)) { MainScreen(engine) } } }
+        val items = List(2) { Item(it.toLong(), Source.Link("$it"), "Ролик с довольно длинным названием") }
+        val states = listOf<(State) -> State>(
+            { it },
+            { it.copy(items = items) },
+            { it.copy(items = items, import = Import.Done("Плейлист «Official Blender Open Movies»: добавлено роликов 17")) },
+            { it.copy(items = emptyList(), import = Import.Ask("", PlaylistLink("", true))) },
+        )
+        for (screen in listOf(DpSize(393.dp, 775.dp), DpSize(360.dp, 704.dp))) for ((index, change) in states.withIndex()) {
+            size = screen
+            engine.change(change)
+            val scroll = compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Субтитры"))).fetchSemanticsNode()
+            assertEquals("$screen, состояние $index", 0f, scroll.config[SemanticsProperties.VerticalScrollAxisRange].maxValue())
+        }
+    }
 
     /** Отмена обрывает запрос, и ошибка сети при этом ничего не значит. */
     @Test
