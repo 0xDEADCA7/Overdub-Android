@@ -19,6 +19,8 @@ data class Prefs(
     val quality: Int = 1080,
     /** Сколько роликов переводить одновременно. */
     val parallel: Int = 3,
+    /** Громкость оригинала, от 0 до 1. */
+    val original: Float = 0.15f,
     /** Какая доля громкости остаётся оригиналу, пока говорит перевод. */
     val ducked: Float = 0.35f,
     /** После конца ролика включать следующий из тех, что переводились вместе с ним. */
@@ -30,14 +32,11 @@ data class Prefs(
     // Последний выбор на вкладке «Перевод».
     val from: String = "auto",
     val to: String = "ru",
-    val voiceOver: Boolean = true,
-    val volume: Float = 0.15f,
-    val subtitles: Boolean = true,
     val lively: Boolean = false,
     /** Какой из хостингов в настройках. Сами они лежат в [Vault]: в них бывают ключи. */
     val hosting: String = HOSTINGS.first().id,
 ) {
-    val options get() = Options(from, to, if (voiceOver) volume else 0f, subtitles, lively && isLivelySupported(to))
+    val options get() = Options(from, to, lively && isLivelySupported(to))
 }
 
 val QUALITIES = listOf(480, 720, 1080)

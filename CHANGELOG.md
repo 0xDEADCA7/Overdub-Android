@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 - English interface. The app follows the language of the phone, and you can choose it in the settings.
+- A shorter main screen. Subtitles are always fetched and stay off until you turn them on in the player.
+- The player remembers the volume of the original, and videos are saved with it.
 
 ## [0.2.0] - 2027-01-01
 

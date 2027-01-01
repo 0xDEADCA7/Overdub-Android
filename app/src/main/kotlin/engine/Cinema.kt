@@ -39,7 +39,7 @@ class Cinema(private val engine: Engine) {
         val item = engine.state.value.item(id) ?: return
         val entry = item.entry ?: return
         // Следующий ролик из пачки перенимает то, что зритель настроил в прошлом.
-        val last = engine.state.value.watching?.dub?.let { Taste(it.player.playbackParameters.speed, it.mixer?.original, it.mixer?.translation) }
+        val last = engine.state.value.watching?.dub?.let { Taste(it.player.playbackParameters.speed, it.mixer?.translation) }
         finish()?.let {
             previous?.close()
             previous = it
@@ -49,7 +49,7 @@ class Cinema(private val engine: Engine) {
             try {
                 val dub = load(entry, item.hasFile)
                 dub.mixer?.let {
-                    it.original = last?.original ?: entry.options.volume
+                    it.original = engine.state.value.prefs.original
                     it.translation = last?.translation ?: 1f
                     it.ducked = engine.state.value.prefs.ducked
                 }
@@ -199,7 +199,7 @@ class Cinema(private val engine: Engine) {
     private fun change(change: (Watching) -> Watching) = engine.change { it.copy(watching = it.watching?.let(change)) }
 }
 
-private class Taste(val speed: Float, val original: Float?, val translation: Float?)
+private class Taste(val speed: Float, val translation: Float?)
 
 /** Как часто смотреть на ролик, в миллисекундах, и через сколько таких раз записывать место в нём. */
 private const val TICK = 500L

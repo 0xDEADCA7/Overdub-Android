@@ -72,15 +72,11 @@ class Work(private val context: Context, private val network: Network, private v
             }
             val warnings = mutableListOf<String>()
             if (options.lively && !voice.lively) warnings += tr("Живых голосов для этой записи нет, озвучено обычными")
-            val subtitles = if (options.subtitles) {
-                try {
-                    translator.subtitles(voice.link, order, report)
-                } catch (error: Exception) {
-                    if (isCancelled()) throw error
-                    warnings += tr("Без субтитров: {}", explain(error))
-                    null
-                }
-            } else {
+            val subtitles = try {
+                translator.subtitles(voice.link, order, report)
+            } catch (error: Exception) {
+                if (isCancelled()) throw error
+                warnings += tr("Без субтитров: {}", explain(error))
                 null
             }
             Translated(title, Stream(tracks, voice.address, System.currentTimeMillis()), subtitles, warnings.joinToString("; ").ifEmpty { null })
@@ -122,7 +118,7 @@ class Work(private val context: Context, private val network: Network, private v
             runInterruptible(Dispatchers.IO) { voice.decode { onStage(Progress(tr("Готовлю озвучку"), it)) } }
             onStage(Progress(tr("Свожу звук"), 0f))
             val mixer = Mixer(voice)
-            mixer.original = entry.options.volume
+            mixer.original = prefs.original
             mixer.ducked = prefs.ducked
             export.video(picture, sound, mixer, result) { onStage(Progress(tr("Свожу звук"), it)) }
         }

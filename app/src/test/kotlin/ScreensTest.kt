@@ -116,7 +116,7 @@ class ScreensTest {
     }
 
     @Test
-    fun playlist() = draw("playlist") { it.copy(import = Import.Ask("", PlaylistLink("", true)), prefs = it.prefs.copy(to = "en", voiceOver = false)) }
+    fun playlist() = draw("playlist") { it.copy(import = Import.Ask("", PlaylistLink("", true)), prefs = it.prefs.copy(to = "en")) }
 
     @Test
     fun queue() = draw("queue") { it.copy(items = items, tab = Tab.Queue) }
@@ -211,7 +211,7 @@ class ScreensTest {
             engine.changePrefs { it.copy(lang = language) }
             size = screen
             engine.change(change)
-            val scroll = compose.onNode(hasScrollAction() and hasAnyDescendant(hasText(tr("Субтитры")))).fetchSemanticsNode()
+            val scroll = compose.onNode(hasScrollAction() and hasAnyDescendant(hasText(tr("Голоса")))).fetchSemanticsNode()
             assertEquals("$language, $screen, состояние $index", 0f, scroll.config[SemanticsProperties.VerticalScrollAxisRange].maxValue())
             val gap = compose.onNodeWithText(tr("Перевести")).getBoundsInRoot().top - compose.onNodeWithContentDescription(tr("Хостинг")).getBoundsInRoot().bottom
             assertTrue("$language, $screen, состояние $index: над кнопкой пусто $gap", gap < 30.dp)

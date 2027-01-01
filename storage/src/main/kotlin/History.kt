@@ -20,9 +20,6 @@ sealed interface Source {
 data class Options(
     val from: String,
     val to: String,
-    /** Громкость оригинала под переводом, от 0 до 1. */
-    val volume: Float,
-    val subtitles: Boolean,
     val lively: Boolean,
 )
 

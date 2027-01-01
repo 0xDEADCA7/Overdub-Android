@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -35,7 +34,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.overdub.engine.Engine
@@ -64,11 +62,8 @@ import bitrix.ui.Gap
 import bitrix.ui.Icon
 import bitrix.ui.IconButton
 import bitrix.ui.Kind
-import bitrix.ui.Slider
-import bitrix.ui.Switch
 import bitrix.ui.Text
 import bitrix.ui.TileProgress
-import kotlin.math.roundToInt
 
 /** Весь перевод помещается на экран без прокрутки, а свободное место забирает зона файлов. */
 @Composable
@@ -179,15 +174,6 @@ private fun Settings(engine: Engine, state: State) = BitrixTheme(Bitrix.tokens.c
     val width = Modifier.fillMaxWidth()
     Line(tr("С языка")) { Languages(SOURCE_LANGUAGES, prefs.from, tr("С языка"), width) { code -> engine.changePrefs { it.copy(from = code) } } }
     Line(tr("На язык")) { Languages(TARGET_LANGUAGES, prefs.to, tr("На язык"), width) { code -> engine.changePrefs { it.copy(to = code) } } }
-    Line(tr("Оригинал")) {
-        Choice(listOf(tr("Слышно"), tr("Убрать")), if (prefs.voiceOver) 0 else 1, { choice -> engine.changePrefs { it.copy(voiceOver = choice == 0) } }, tr("Голос оригинала"), width)
-    }
-    // Строка остаётся на месте, чтобы экран не прыгал под пальцем.
-    if (prefs.voiceOver) {
-        Volume(prefs.volume) { volume -> engine.changePrefs { it.copy(volume = volume) } }
-    } else {
-        Line(tr("Громкость")) { Text(tr("Без оригинала"), width, color = Bitrix.tokens.muted) }
-    }
     Line(tr("Голоса")) {
         if (isLivelySupported(prefs.to)) {
             Choice(listOf(tr("Обычные"), tr("Живые")), if (prefs.lively) 1 else 0, { choice -> engine.changePrefs { it.copy(lively = choice == 1) } }, tr("Голоса"), width)
@@ -195,7 +181,6 @@ private fun Settings(engine: Engine, state: State) = BitrixTheme(Bitrix.tokens.c
             Text(tr("Только обычные"), width, color = Bitrix.tokens.muted)
         }
     }
-    Line(tr("Субтитры")) { Switch(prefs.subtitles, { on -> engine.changePrefs { it.copy(subtitles = on) } }, tr("Субтитры")) }
     Line(tr("Хостинг"), tr(state.hosting.term)) {
         val all = state.hostings
         Dropdown(all.map(Hosting::title), all.indexOf(state.hosting), { index -> engine.changePrefs { it.copy(hosting = all[index].id) } }, tr("Хостинг"), width)
@@ -214,15 +199,6 @@ private fun Line(title: String, note: String = "", control: @Composable () -> Un
             if (note.isNotEmpty()) Text(note, size = 12.sp, color = Bitrix.tokens.muted)
         }
         Box(Modifier.weight(1f), Alignment.CenterEnd) { control() }
-    }
-
-@Composable
-private fun Volume(value: Float, onChange: (Float) -> Unit) =
-    Row(Modifier.fillMaxWidth().height(ROW), Arrangement.spacedBy(Gap), Alignment.CenterVertically) {
-        Text(tr("Громкость"), Modifier.width(NAMES), weight = FontWeight.Medium)
-        // Дорожка начинается с отступа под ручку, сдвиг ставит её вровень с соседними строками.
-        Slider(value, onChange, tr("Громкость оригинала"), Modifier.weight(1f).offset(x = (-12).dp), step = 0.01f)
-        Text("${(value * 100).roundToInt()} %", Modifier.width(40.dp), weight = FontWeight.Medium, align = TextAlign.End)
     }
 
 @Composable

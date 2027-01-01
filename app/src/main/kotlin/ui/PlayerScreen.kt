@@ -422,11 +422,10 @@ private fun Volumes(engine: Engine, state: State, dub: DubPlayer) {
         var volume by remember(dub) { mutableFloatStateOf(dub.player.volume) }
         return Level(tr("Громкость"), volume) { volume = it; dub.player.volume = it }
     }
-    var original by remember(dub) { mutableFloatStateOf(mixer.original) }
     var translation by remember(dub) { mutableFloatStateOf(mixer.translation) }
-    Level(tr("Оригинал"), original) { original = it; mixer.original = it }
+    // Уровни оригинала одни на все ролики, с ними же ролик и скачается.
+    Level(tr("Оригинал"), state.prefs.original) { value -> mixer.original = value; engine.changePrefs { it.copy(original = value) } }
     Level(tr("Перевод"), translation) { translation = it; mixer.translation = it }
-    // Уровень один на все ролики, с ним же ролик и скачается.
     Level(tr("Оригинал под голосом"), state.prefs.ducked) { value -> mixer.ducked = value; engine.changePrefs { it.copy(ducked = value) } }
 }
 

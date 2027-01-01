@@ -11,7 +11,7 @@ import org.junit.rules.TemporaryFolder
 class StorageTest {
     @get:Rule val folder = TemporaryFolder()
 
-    private val options = Options("auto", "ru", 0.15f, subtitles = true, lively = false)
+    private val options = Options("auto", "ru", lively = false)
     private val entry = Entry(1, Source.Link("https://youtu.be/AbC"), "Ёлки и сосны", options, 5, Stream(listOf("p"), "v", 0))
 
     @Test
@@ -54,6 +54,5 @@ class StorageTest {
     fun `lively voices are only for russian`() {
         assertTrue(Prefs(lively = true).options.lively)
         assertFalse(Prefs(lively = true, to = "en").options.lively)
-        assertEquals(0f, Prefs(voiceOver = false).options.volume)
     }
 }

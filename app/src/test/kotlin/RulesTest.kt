@@ -26,7 +26,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RulesTest {
-    private val options = Options("auto", "ru", 0.15f, subtitles = true, lively = false)
+    private val options = Options("auto", "ru", lively = false)
 
     private fun item(id: Long, batch: Long, index: Int, done: Boolean, status: Status = Status.Done) = Item(
         id, Source.Link("$id"), status = status, options = options, place = Place(batch, index),
