@@ -12,11 +12,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -88,7 +90,11 @@ class ScreensTest {
     private fun draw(name: String, change: (State) -> State) {
         engine.change(change)
         compose.setContent { BitrixTheme(motion = Motion.Off) { Box(Modifier.testTag("screen")) { MainScreen(engine) } } }
-        val image = compose.onNodeWithTag("screen").captureToImage().asAndroidBitmap()
+        save(name, compose.onNodeWithTag("screen"))
+    }
+
+    private fun save(name: String, node: SemanticsNodeInteraction) {
+        val image = node.captureToImage().asAndroidBitmap()
         val file = File("build/screens/$name.png").apply { parentFile!!.mkdirs() }
         file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
@@ -120,6 +126,15 @@ class ScreensTest {
 
     @Test
     fun usual() = draw("usual") { it.copy(page = Page.Settings) }
+
+    @Test
+    fun `explains an own hosting`() {
+        draw("hosting empty") { it.copy(page = Page.Settings, prefs = it.prefs.copy(hosting = Hosting.Own)) }
+        compose.onNodeWithText("Как это?").performClick()
+        save("hosting help", compose.onNode(isDialog()))
+        compose.onNodeWithText("Понятно").performClick()
+        compose.onNode(isDialog()).assertDoesNotExist()
+    }
 
     @Test
     fun `own hosting`() = draw("hosting") { it.copy(page = Page.Settings, hostingAddress = "https://0x0.st", hostingCheck = Check.Done, update = Update.Found("0.3.0"), prefs = it.prefs.copy(hosting = Hosting.Own)) }

@@ -20,6 +20,10 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -159,16 +163,21 @@ private fun OwnHosting(engine: Engine, state: State) {
             Field(field, "Адрес загрузки", Modifier.fillMaxWidth(), keyboard = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri))
         }
         val ready = known && state.hostingCheck != Check.Running
-        Button("Проверить", { engine.useHosting(address, check = true) }, kind = if (ready) Kind.Alt else Kind.Off, height = 40.dp)
+        var help by remember { mutableStateOf(false) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Small("Проверить", if (ready) Kind.Alt else Kind.Off) { engine.useHosting(address, check = true) }
+            Small("Как это?") { help = true }
+        }
+        if (help) HostingHelp { help = false }
         val check = state.hostingCheck.takeIf { address == state.hostingAddress } ?: Check.No
         val (words, color) = when {
             !known && address.isNotEmpty() -> "Нужен адрес с https, а за ним через пробел поля формы, если они требуются" to t.muted
             check == Check.Running -> "Отправляю пробный файл" to t.muted
             check == Check.Done -> "Работает" to t.ink
             check is Check.Failed -> check.error to t.error
-            else -> "Например, https://litterbox.catbox.moe/resources/internals/api.php reqtype=fileupload time=1h fileToUpload" to t.muted
+            else -> "" to t.muted
         }
-        Text(words, size = 14.sp, color = color, lines = 5)
+        if (words.isNotEmpty()) Text(words, size = 14.sp, color = color, lines = 5)
     }
 }
 
