@@ -220,7 +220,10 @@ private fun Account(engine: Engine, state: State) {
             face = if (account != null) name.fold(7L) { seed, letter -> seed * 31 + letter.code } else 0,
             presence = if (account != null) Presence.Online else Presence.Offline,
         )
-        Text(name, Modifier.weight(1f), weight = FontWeight.Medium)
+        Column(Modifier.weight(1f)) {
+            Text(name, weight = FontWeight.Medium)
+            Text(if (account != null) "Живые голоса доступны" else "Для живых голосов", size = 13.sp, color = t.muted, lines = 2)
+        }
         when {
             account != null -> Small("Выйти", onClick = engine::signOut)
             state.signIn == null -> Small("Войти", Kind.Main) { browse(context, engine.startSignIn()) }
