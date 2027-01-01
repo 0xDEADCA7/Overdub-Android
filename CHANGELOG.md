@@ -2,7 +2,7 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.3.0] - 2027-01-02
 
 - English interface. The app follows the language of the phone, and you can choose it in the settings.
 - A shorter main screen. Subtitles are always fetched and stay off until you turn them on in the player.

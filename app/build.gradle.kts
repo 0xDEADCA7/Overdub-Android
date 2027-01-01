@@ -13,7 +13,7 @@ android {
         applicationId = "app.overdub"
         minSdk = 26
         targetSdk = 37
-        versionName = "0.2.0"
+        versionName = "0.3.0"
         // 1.2.3 становится числом 10203: Android сравнивает версии по нему.
         versionCode = versionName!!.split(".").fold(0) { code, part -> code * 100 + part.toInt() }
     }
