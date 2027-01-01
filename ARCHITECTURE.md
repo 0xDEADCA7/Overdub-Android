@@ -26,7 +26,9 @@ Sources lie right in `src/main/kotlin`, without folders for the common `app.over
 - `Engine` holds one `State` and changes it. It lives as long as the process, so the work goes on without a screen.
 - `Work` does one job from start to end: translates a record or saves a finished one. It knows nothing about the queue.
 - `Cinema` looks after the open player: the bookmark, fresh addresses and the next video.
-- `WorkService` keeps the process alive while `Engine` is busy. There is no logic in it.
+- `Updater` looks for a new release on GitHub and hands it to Android.
+- `Shared` keeps copies of files from other apps.
+- `WorkService` keeps the process alive while `Engine` is busy, `PlayService` while a video plays. There is no logic in them.
 - `Network` is the only HTTP client, so the proxy applies to every request, the player included.
 - `ui` draws `State` and passes taps to `Engine`.
 
@@ -42,6 +44,12 @@ Sources lie right in `src/main/kotlin`, without folders for the common `app.over
 
 **One player, not two.** Two players would have to be aligned all the time. Here the voice is taken by the position of the video, so seeking, pauses and speed cannot pull them apart.
 
+**No picture in the background.** The player drops the video track when the app is out of sight: nothing is downloaded or decoded for it. The previous player stays until the next one is ready, because without a media session Android would stop the app between two videos.
+
+**Shared files are copied.** Android gives access to them only for a while, and the queue and the history live longer.
+
+**The signature protects updates.** Android installs an update only if it is signed with the same key, so the app does not check the file itself.
+
 **Addresses are short-lived.** Yandex signs a voice for two hours, and YouTube ties its addresses to the current connection. An old record asks for the translation again, a changed network only needs new YouTube addresses.
 
 **The history is a JSON file.** A few hundred records do not need a database.
@@ -52,7 +60,8 @@ Sources lie right in `src/main/kotlin`, without folders for the common `app.over
 
 - Only YouTube links open: yt-dlp does not run on Android.
 - A file is watched at once and saved on request, like a link. The desktop version always makes a file.
-- Playback stops when the app is minimized. Playing in the background needs `MediaSessionService`.
+- An update needs a tap: Android does not let an app replace itself silently.
+- You can add a hosting of your own.
 - The unpacked voice takes about 300 MB per hour of video while the player is open.
 - The Yandex protocol exists here and in `yandex.rs`. When Yandex changes something, both need a fix.
 - The interface is only in Russian. The texts lie in the code and have to move to resources before a second language.
