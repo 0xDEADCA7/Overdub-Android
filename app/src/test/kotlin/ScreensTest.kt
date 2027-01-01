@@ -3,15 +3,27 @@ package app.overdub
 import android.graphics.Bitmap
 import android.os.Looper
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import app.overdub.engine.Engine
 import app.overdub.engine.Follow
 import app.overdub.engine.Import
@@ -29,6 +41,7 @@ import app.overdub.storage.Place
 import app.overdub.storage.Prefs
 import app.overdub.storage.ProxyMode
 import app.overdub.storage.Source
+import app.overdub.translation.Hosting
 import app.overdub.translation.Login
 import app.overdub.ui.MainScreen
 import app.overdub.youtube.PlaylistLink
@@ -36,16 +49,6 @@ import bitrix.ui.BitrixTheme
 import bitrix.ui.Motion
 import java.io.File
 import java.net.ServerSocket
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.hasAnyDescendant
-import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -57,10 +60,10 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Рисует экраны на компьютере, без телефона. Картинки лежат в `app/build/screens`. */
+/** Рисует экраны на компьютере, без телефона. Картинки лежат в `app/build/screens`. Высота уже без строки состояния и кнопок навигации. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], qualifiers = "w393dp-h851dp-xhdpi", application = android.app.Application::class)
+@Config(sdk = [36], qualifiers = "w393dp-h775dp-xhdpi", application = android.app.Application::class)
 class ScreensTest {
     @get:Rule val compose = createComposeRule()
 
@@ -90,6 +93,10 @@ class ScreensTest {
 
     @Test
     fun translate() = draw("translate") { it }
+
+    @Test
+    @Config(qualifiers = "w360dp-h704dp-xhdpi")
+    fun narrow() = draw("narrow") { it.copy(prefs = it.prefs.copy(hosting = Hosting.Lain)) }
 
     @Test
     fun chosen() {
@@ -129,6 +136,8 @@ class ScreensTest {
             engine.change(change)
             val scroll = compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Субтитры"))).fetchSemanticsNode()
             assertEquals("$screen, состояние $index", 0f, scroll.config[SemanticsProperties.VerticalScrollAxisRange].maxValue())
+            val gap = compose.onNodeWithText("Перевести").getBoundsInRoot().top - compose.onNodeWithContentDescription("Хостинг").getBoundsInRoot().bottom
+            assertTrue("$screen, состояние $index: над кнопкой пусто $gap", gap < 30.dp)
         }
     }
 

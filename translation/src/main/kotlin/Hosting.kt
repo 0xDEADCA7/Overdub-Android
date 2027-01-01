@@ -22,7 +22,7 @@ import okio.source
 @Serializable
 enum class Hosting(val title: String, val term: String, internal val limit: Long) {
     TmpFiles("tmpfiles.org", "хранит час", 100L * 1024 * 1024),
-    Lain("pomf.lain.la", "срок неизвестен", 1024L * 1024 * 1024),
+    Lain("pomf.lain.la", "срок не указан", 1024L * 1024 * 1024),
 }
 
 class Uploader(http: OkHttpClient) {

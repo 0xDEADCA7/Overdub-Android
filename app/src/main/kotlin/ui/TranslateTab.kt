@@ -12,11 +12,16 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -32,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.overdub.engine.Engine
@@ -64,21 +70,31 @@ import bitrix.ui.Text
 import bitrix.ui.TileProgress
 import kotlin.math.roundToInt
 
+/** Весь перевод помещается на экран без прокрутки, а свободное место забирает зона файлов. */
 @Composable
 fun TranslateTab(engine: Engine, state: State) {
     Column(Modifier.fillMaxSize().padding(horizontal = Edge)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 4.dp), Arrangement.spacedBy(8.dp)) {
-            Files(engine, state)
-            LinkRow(engine)
-            Card(rows = true) { Settings(engine, state) }
+        BoxWithConstraints(Modifier.weight(1f)) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight).height(IntrinsicSize.Max).padding(bottom = 8.dp),
+                Arrangement.spacedBy(8.dp),
+            ) {
+                Files(engine, state, Modifier.weight(1f))
+                LinkRow(engine)
+                Card(rows = true) { Column(Modifier.padding(vertical = 12.dp)) { Settings(engine, state) } }
+            }
         }
         ActionButton(engine, state)
     }
 }
 
+/** Названия стоят в одном столбце, управление в другом: у строк общие края, высота и ширина. */
+private val NAMES = 92.dp
+private val ROW = 54.dp
+
 /** Место для файлов. Здесь же видно, что выбрано и что происходит со ссылкой. */
 @Composable
-private fun Files(engine: Engine, state: State) {
+private fun Files(engine: Engine, state: State, modifier: Modifier) {
     val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { files ->
         engine.addFiles(files.map { keep(context, it) })
@@ -87,15 +103,17 @@ private fun Files(engine: Engine, state: State) {
     val import = state.import
     val report = (import as? Import.Done)?.report
     if (import is Import.Ask || import == Import.Loading || import is Import.Failed || (chosen.isEmpty() && report != null)) {
-        return Message(engine, import)
+        return Message(engine, import, modifier)
     }
     val (title, hint) = when (chosen.size) {
         0 -> "Выбери видео или аудио" to "Нажми, чтобы открыть файлы телефона"
         1 -> chosen[0].name to "Нажми, чтобы добавить ещё"
         else -> "Выбрано: ${chosen.size}" to "${chosen[0].name.shorten(28)} и ещё ${chosen.size - 1}"
     }
-    Box {
-        DropZone(title, { picker.launch(arrayOf("video/*", "audio/*")) }, note = report ?: hint)
+    val typed = engine.link.text
+    val wrong = "Пока открываются только ролики и плейлисты YouTube".takeIf { !isLink(typed) && typed.trim().startsWith("http") }
+    Box(modifier) {
+        DropZone(title, { picker.launch(arrayOf("video/*", "audio/*")) }, Modifier.fillMaxHeight(), wrong ?: report ?: hint)
         Row(Modifier.align(Alignment.TopEnd).padding(8.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
             if (chosen.size > 1) {
                 BitrixTheme(Bitrix.tokens.copy(surface = Bitrix.tokens.border)) { Button("Список", { engine.open(Page.Chosen) }, height = 38.dp) }
@@ -107,9 +125,9 @@ private fun Files(engine: Engine, state: State) {
 
 /** Вместо приглашения выбрать файлы: вопрос о плейлисте, ход загрузки, ошибка. */
 @Composable
-private fun Message(engine: Engine, import: Import) {
+private fun Message(engine: Engine, import: Import, modifier: Modifier) {
     val t = Bitrix.tokens
-    Box(Modifier.fillMaxWidth().heightIn(min = 108.dp).background(t.surface, RoundedCornerShape(28.dp))) {
+    Box(modifier.fillMaxWidth().heightIn(min = 108.dp).background(t.surface, RoundedCornerShape(28.dp))) {
         Column(Modifier.align(Alignment.CenterStart).padding(start = 24.dp, top = 20.dp, end = 52.dp, bottom = 20.dp), Arrangement.spacedBy(t.gap)) {
             when (import) {
                 is Import.Ask -> {
@@ -153,57 +171,56 @@ private fun LinkRow(engine: Engine) {
             Button("Добавить", ::add, kind = if (ready) Kind.Main else Kind.Off, height = 46.dp)
         }
     }
-    if (!ready && engine.link.text.trim().startsWith("http")) {
-        Text("На телефоне пока открываются только ролики и плейлисты YouTube", size = 14.sp, color = Bitrix.tokens.muted, lines = 2)
-    }
 }
 
 @Composable
-private fun Settings(engine: Engine, state: State) {
+private fun Settings(engine: Engine, state: State) = BitrixTheme(Bitrix.tokens.copy(height = 42.dp)) {
     val prefs = state.prefs
-    Languages("Оригинал", SOURCE_LANGUAGES, prefs.from) { code -> engine.changePrefs { it.copy(from = code) } }
-    Languages("Перевод", TARGET_LANGUAGES, prefs.to) { code -> engine.changePrefs { it.copy(to = code) } }
-    // Рядом с названием эти варианты не помещаются, а понятны и без него.
-    Line { Choice(listOf("С оригиналом", "Только перевод"), if (prefs.voiceOver) 0 else 1, { choice -> engine.changePrefs { it.copy(voiceOver = choice == 0) } }, "Звук", Modifier.fillMaxWidth()) }
-    if (isLivelySupported(prefs.to)) {
-        Line("Голоса") {
-            Choice(listOf("Обычные", "Живые"), if (prefs.lively) 1 else 0, { choice -> engine.changePrefs { it.copy(lively = choice == 1) } }, "Голоса")
-        }
-    } else {
-        Line("Голоса", "обычные, живые есть только для русского")
+    val width = Modifier.fillMaxWidth()
+    Line("С языка") { Languages(SOURCE_LANGUAGES, prefs.from, "С языка", width) { code -> engine.changePrefs { it.copy(from = code) } } }
+    Line("На язык") { Languages(TARGET_LANGUAGES, prefs.to, "На язык", width) { code -> engine.changePrefs { it.copy(to = code) } } }
+    Line("Оригинал") {
+        Choice(listOf("Слышно", "Убрать"), if (prefs.voiceOver) 0 else 1, { choice -> engine.changePrefs { it.copy(voiceOver = choice == 0) } }, "Голос оригинала", width)
     }
+    // Строка остаётся на месте, чтобы экран не прыгал под пальцем.
     if (prefs.voiceOver) {
-        Volume("Громкость оригинала", prefs.volume) { volume -> engine.changePrefs { it.copy(volume = volume) } }
+        Volume("Громкость", prefs.volume, Modifier.height(ROW), NAMES) { volume -> engine.changePrefs { it.copy(volume = volume) } }
+    } else {
+        Line("Громкость") { Text("Без оригинала", width, color = Bitrix.tokens.muted) }
+    }
+    Line("Голоса") {
+        if (isLivelySupported(prefs.to)) {
+            Choice(listOf("Обычные", "Живые"), if (prefs.lively) 1 else 0, { choice -> engine.changePrefs { it.copy(lively = choice == 1) } }, "Голоса", width)
+        } else {
+            Text("Только обычные", width, color = Bitrix.tokens.muted)
+        }
     }
     Line("Субтитры") { Switch(prefs.subtitles, { on -> engine.changePrefs { it.copy(subtitles = on) } }, "Субтитры") }
     Line("Хостинг", prefs.hosting.term) {
-        Dropdown(Hosting.entries.map(Hosting::title), prefs.hosting.ordinal, { index -> engine.changePrefs { it.copy(hosting = Hosting.entries[index]) } }, "Хостинг", Modifier.width(144.dp))
+        Dropdown(Hosting.entries.map(Hosting::title), prefs.hosting.ordinal, { index -> engine.changePrefs { it.copy(hosting = Hosting.entries[index]) } }, "Хостинг", width)
     }
 }
 
 @Composable
-private fun Languages(title: String, all: List<Pair<String, String>>, code: String, onPick: (String) -> Unit) = Line(title) {
-    Dropdown(all.map { it.second }, all.indexOfFirst { it.first == code }.coerceAtLeast(0), { onPick(all[it].first) }, "Язык: ${title.lowercase()}", Modifier.width(180.dp))
-}
+private fun Languages(all: List<Pair<String, String>>, code: String, label: String, modifier: Modifier, onPick: (String) -> Unit) =
+    Dropdown(all.map { it.second }, all.indexOfFirst { it.first == code }.coerceAtLeast(0), { onPick(all[it].first) }, label, modifier)
 
-/** Строка ниже, чем `Setting`: весь перевод должен помещаться на экран телефона без прокрутки. */
 @Composable
-private fun Line(title: String = "", note: String = "", control: @Composable () -> Unit = {}) =
-    Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(vertical = 4.dp), Arrangement.spacedBy(Gap), Alignment.CenterVertically) {
-        if (title.isNotEmpty()) {
-            Column(Modifier.weight(1f)) {
-                Text(title, weight = FontWeight.Medium)
-                if (note.isNotEmpty()) Text(note, size = 13.sp, color = Bitrix.tokens.muted)
-            }
+private fun Line(title: String, note: String = "", control: @Composable () -> Unit) =
+    Row(Modifier.fillMaxWidth().height(ROW), Arrangement.spacedBy(Gap), Alignment.CenterVertically) {
+        Column(Modifier.width(NAMES)) {
+            Text(title, weight = FontWeight.Medium)
+            if (note.isNotEmpty()) Text(note, size = 12.sp, color = Bitrix.tokens.muted)
         }
-        control()
+        Box(Modifier.weight(1f), Alignment.CenterEnd) { control() }
     }
 
 @Composable
-internal fun Volume(name: String, value: Float, onChange: (Float) -> Unit) =
-    Row(Modifier.fillMaxWidth().heightIn(min = 50.dp), Arrangement.spacedBy(Gap), Alignment.CenterVertically) {
-        Text(name, Modifier.width(104.dp), weight = FontWeight.Medium, lines = 2)
-        Slider(value, onChange, name, Modifier.weight(1f), step = 0.01f)
+internal fun Volume(name: String, value: Float, modifier: Modifier = Modifier, nameWidth: Dp = 104.dp, onChange: (Float) -> Unit) =
+    Row(modifier.fillMaxWidth().heightIn(min = 50.dp), Arrangement.spacedBy(Gap), Alignment.CenterVertically) {
+        Text(name, Modifier.width(nameWidth), weight = FontWeight.Medium, lines = 2)
+        // Дорожка начинается с отступа под ручку, сдвиг ставит её вровень с соседними строками.
+        Slider(value, onChange, name, Modifier.weight(1f).offset(x = (-12).dp), step = 0.01f)
         Text("${(value * 100).roundToInt()} %", Modifier.width(40.dp), weight = FontWeight.Medium, align = TextAlign.End)
     }
 
@@ -213,7 +230,7 @@ private fun ActionButton(engine: Engine, state: State) {
     val focus = LocalFocusManager.current
     // О конце перевода сообщит уведомление, но без ответа на этот вопрос перевод тоже идёт.
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    val modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = Edge)
+    val modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
     if (state.needsLogin) {
         return Button("Войти в Яндекс для живых голосов", { engine.open(Page.Settings) }, modifier, Kind.Main)
     }

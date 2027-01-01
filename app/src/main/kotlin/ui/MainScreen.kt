@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,16 +13,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.overdub.R
@@ -39,8 +44,18 @@ import bitrix.ui.Tabs
 import bitrix.ui.Text
 import bitrix.ui.ToastStack
 
+/** Экраны рассчитаны на эту ширину. На более узких телефонах всё пропорционально мельче. */
+private val WIDTH = 393.dp
+
 @Composable
-fun MainScreen(engine: Engine) {
+fun MainScreen(engine: Engine) = BoxWithConstraints {
+    val density = LocalDensity.current
+    val scale = (maxWidth / WIDTH).coerceIn(0.85f, 1f)
+    CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) { Screen(engine) }
+}
+
+@Composable
+private fun Screen(engine: Engine) {
     val state by engine.state.collectAsStateWithLifecycle()
     val watching = state.watching
     BackHandler(watching != null || state.page != null || state.tab != Tab.Translate) {
@@ -89,7 +104,8 @@ private fun Header(state: State, engine: Engine) {
             Image(painterResource(R.drawable.logo), null, Modifier.size(32.dp))
             Tabs(Tab.entries.map { bitrix.ui.Tab(it.title) }, state.tab.ordinal, { engine.open(Tab.entries[it]) }, variant = TabVariant.Plain)
             Spacer(Modifier.weight(1f))
-            IconButton(Icon.Settings, "Настройки", { engine.open(Page.Settings) })
+            // Поля кнопки не видны, и без сдвига значок стоял бы левее края карточек.
+            IconButton(Icon.Settings, "Настройки", { engine.open(Page.Settings) }, Modifier.offset(x = 10.dp))
         }
     }
 }
