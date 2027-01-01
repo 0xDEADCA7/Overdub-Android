@@ -325,7 +325,7 @@ class Engine(internal val context: Context) {
         val isNew = state.value.item(id)?.entry == null
         changeItem(id) { it.copy(status = Status.Running(Progress("Начинаю"))) }
         val status = try {
-            val done = work.translate(source, options, state.value.account?.token, state.value.hosting(options.hosting), { title -> changeItem(id) { it.copy(title = title) } }) { progress ->
+            val done = work.translate(source, options, state.value.account?.token, state.value.hosting, { title -> changeItem(id) { it.copy(title = title) } }) { progress ->
                 changeItem(id) { it.copy(status = Status.Running(progress)) }
             }
             done.subtitles?.let { words -> withContext(disk) { subtitles(id).apply { parentFile?.mkdirs() }.writeText(words) } }

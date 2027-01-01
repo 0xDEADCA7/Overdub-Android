@@ -198,10 +198,8 @@ data class State(
     /** Без входа живых голосов не будет. */
     val needsLogin get() = prefs.options.lively && account == null
 
-    val hosting get() = hosting(prefs.hosting)
-
-    /** Хостинг могли удалить, пока ролик ждал своей очереди. */
-    fun hosting(id: String) = hostings.find { it.id == id } ?: hostings.first()
+    /** Выбранный хостинг могли удалить. */
+    val hosting get() = hostings.find { it.id == prefs.hosting } ?: hostings.first()
 
     fun item(id: Long) = items.find { it.id == id }
     fun saved() = Queue(paused, items.mapNotNull(Item::toOrder))

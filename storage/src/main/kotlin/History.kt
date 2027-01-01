@@ -12,15 +12,16 @@ sealed interface Source {
     data class File(val uri: String, val name: String) : Source
 }
 
-/** С какими настройками переводить. Токена здесь нет, его место только в [Vault]. */
+/**
+ * С какими настройками переводить. Токена здесь нет, его место только в [Vault].
+ * Хостинга тоже нет: он на перевод не влияет, и при повторе нужен тот, который выбран сейчас.
+ */
 @Serializable
 data class Options(
     val from: String,
     val to: String,
     /** Громкость оригинала под переводом, от 0 до 1. */
     val volume: Float,
-    /** Какой хостинг из списка в настройках. */
-    val hosting: String,
     val subtitles: Boolean,
     val lively: Boolean,
 )

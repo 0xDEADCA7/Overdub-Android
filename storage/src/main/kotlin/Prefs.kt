@@ -34,7 +34,7 @@ data class Prefs(
     /** Какой из хостингов в настройках. Сами они лежат в [Vault]: в них бывают ключи. */
     val hosting: String = HOSTINGS.first().id,
 ) {
-    val options get() = Options(from, to, if (voiceOver) volume else 0f, hosting, subtitles, lively && isLivelySupported(to))
+    val options get() = Options(from, to, if (voiceOver) volume else 0f, subtitles, lively && isLivelySupported(to))
 }
 
 val QUALITIES = listOf(480, 720, 1080)

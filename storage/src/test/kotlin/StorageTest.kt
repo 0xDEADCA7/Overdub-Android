@@ -11,7 +11,7 @@ import org.junit.rules.TemporaryFolder
 class StorageTest {
     @get:Rule val folder = TemporaryFolder()
 
-    private val options = Options("auto", "ru", 0.15f, "TmpFiles", subtitles = true, lively = false)
+    private val options = Options("auto", "ru", 0.15f, subtitles = true, lively = false)
     private val entry = Entry(1, Source.Link("https://youtu.be/AbC"), "Ёлки и сосны", options, 5, Stream(listOf("p"), "v", 0))
 
     @Test
