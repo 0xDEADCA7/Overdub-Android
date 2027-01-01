@@ -42,6 +42,7 @@ import app.overdub.storage.ProxyMode
 import app.overdub.storage.QUALITIES
 import app.overdub.translation.Hosting
 import app.overdub.translation.OwnHosting
+import bitrix.ui.Avatar
 import bitrix.ui.Bitrix
 import bitrix.ui.BitrixTheme
 import bitrix.ui.Button
@@ -50,7 +51,6 @@ import bitrix.ui.Dropdown
 import bitrix.ui.Edge
 import bitrix.ui.Field
 import bitrix.ui.Gap
-import bitrix.ui.Identity
 import bitrix.ui.Kind
 import bitrix.ui.Presence
 import bitrix.ui.Setting
@@ -69,7 +69,7 @@ fun SettingsPage(engine: Engine, state: State) =
         }
         state.diskError?.let { Text(it, size = 14.sp, color = Bitrix.tokens.error, lines = 4) }
         Group("Плеер") {
-            Setting("Включать следующий ролик", note = "Из того же плейлиста") {
+            Setting("Включать следующий ролик") {
                 Switch(state.prefs.autoplay, { on -> engine.changePrefs { it.copy(autoplay = on) } }, "Включать следующий ролик")
             }
             Setting("Жесты") {
@@ -88,7 +88,7 @@ private fun Group(title: String, rows: @Composable () -> Unit) = Column(vertical
 @Composable
 private fun Connection(engine: Engine, state: State) {
     val mode = state.prefs.proxy
-    Setting("Прокси", note = "Для всей сети") {
+    Setting("Прокси") {
         Dropdown(
             listOf("Как в Android", "Без прокси", "Свой"),
             mode.ordinal,
@@ -101,7 +101,7 @@ private fun Connection(engine: Engine, state: State) {
 }
 
 @Composable
-private fun Parallel(engine: Engine, state: State) = Setting("Переводить одновременно", note = "Остальные ждут в очереди") {
+private fun Parallel(engine: Engine, state: State) = Setting("Переводить одновременно") {
     val counts = PARALLEL.toList()
     Dropdown(counts.map(Int::toString), counts.indexOf(state.prefs.parallel).coerceAtLeast(0), { index -> engine.changePrefs { it.copy(parallel = counts[index]) } }, "Переводить одновременно", Modifier.width(84.dp))
 }
@@ -110,10 +110,10 @@ private fun Parallel(engine: Engine, state: State) = Setting("Переводит
 private fun Files(engine: Engine, state: State) {
     val prefs = state.prefs
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder -> folder?.let(engine::useFolder) }
-    Setting("Папка", note = "Куда сохранять ролики") {
+    Setting("Папка") {
         Button(prefs.folder?.let(::folderName) ?: "Загрузки", { picker.launch(null) }, height = 40.dp)
     }
-    Setting("Качество", note = "При скачивании") {
+    Setting("Качество") {
         val chosen = QUALITIES.indexOf(prefs.quality).coerceAtLeast(0)
         Dropdown(QUALITIES.map { "${it}p" }, chosen, { index -> engine.changePrefs { it.copy(quality = QUALITIES[index]) } }, "Качество при скачивании", Modifier.width(124.dp))
     }
@@ -140,9 +140,9 @@ private fun Proxy(engine: Engine, state: State) {
             check is ProxyCheck.Done && check.missing.isEmpty() -> "Работает: Яндекс и YouTube открываются" to t.ink
             check is ProxyCheck.Done -> "Через этот прокси не открывается: ${check.missing.joinToString()}" to t.error
             check is ProxyCheck.Failed -> check.error to t.error
-            else -> "Подходят HTTP и SOCKS5, с паролем и без" to t.muted
+            else -> "" to t.muted
         }
-        Text(words, size = 14.sp, color = color, lines = 3)
+        if (words.isNotEmpty()) Text(words, size = 14.sp, color = color, lines = 3)
     }
 }
 
@@ -166,9 +166,9 @@ private fun OwnHosting(engine: Engine, state: State) {
             check == Check.Running -> "Отправляю пробный файл" to t.muted
             check == Check.Done -> "Работает" to t.ink
             check is Check.Failed -> check.error to t.error
-            else -> "Например, https://litterbox.catbox.moe/resources/internals/api.php reqtype=fileupload time=1h fileToUpload" to t.muted
+            else -> "" to t.muted
         }
-        Text(words, size = 14.sp, color = color, lines = 5)
+        if (words.isNotEmpty()) Text(words, size = 14.sp, color = color, lines = 5)
     }
 }
 
@@ -176,7 +176,7 @@ private fun OwnHosting(engine: Engine, state: State) {
 private fun Updates(engine: Engine, state: State) {
     val update = state.update
     val note = when (update) {
-        Update.Idle -> "Обновления с GitHub"
+        Update.Idle -> ""
         Update.Checking -> "Проверяю"
         Update.NoReleases -> "Релизов ещё нет"
         Update.Latest -> "Последняя"
@@ -191,7 +191,7 @@ private fun Updates(engine: Engine, state: State) {
             else -> Small("Проверить") { engine.updater.check() }
         }
     }
-    Setting("Узнавать о новых версиях", note = "Раз в день") {
+    Setting("Узнавать о новых версиях") {
         Switch(state.prefs.updates, { on -> engine.changePrefs { it.copy(updates = on) } }, "Узнавать о новых версиях")
     }
 }
@@ -202,16 +202,15 @@ private fun Account(engine: Engine, state: State) {
     val t = Bitrix.tokens
     val context = LocalContext.current
     val account = state.account
-    val name = account?.login ?: "Яндекс"
+    val name = account?.login ?: "Аккаунт Яндекса"
     Row(horizontalArrangement = Arrangement.spacedBy(Gap), verticalAlignment = Alignment.CenterVertically) {
-        Identity(
+        Avatar(
             name,
-            if (account != null) "Живые голоса доступны" else "Нужен для живых голосов",
-            Modifier.weight(1f),
             // У каждого логина свой рисунок, и он не меняется от запуска к запуску.
-            if (account != null) name.fold(7L) { seed, letter -> seed * 31 + letter.code } else 0,
-            if (account != null) Presence.Online else Presence.Offline,
+            face = if (account != null) name.fold(7L) { seed, letter -> seed * 31 + letter.code } else 0,
+            presence = if (account != null) Presence.Online else Presence.Offline,
         )
+        Text(name, Modifier.weight(1f), weight = FontWeight.Medium)
         when {
             account != null -> Small("Выйти", onClick = engine::signOut)
             state.signIn == null -> Small("Войти", Kind.Main) { browse(context, engine.startSignIn()) }

@@ -18,7 +18,7 @@
 
 ## Privacy
 
-When Yandex cannot open a video by its link, and always for your own files, the sound is uploaded to a temporary public hosting, usually for an hour. Anyone who has the link can listen to it during that time. **Do not send private recordings.** You can choose your own hosting instead.
+When Yandex cannot open a video by its link, and always for your own files, the sound is uploaded to a temporary public hosting, usually for an hour. Anyone who has the link can listen to it during that time. **Do not send private recordings.** You can choose your own hosting instead: an address that takes a file from a form and answers with a direct link. Form fields go after it, for example `https://litterbox.catbox.moe/resources/internals/api.php reqtype=fileupload time=1h fileToUpload`.
 
 Files shared from other apps are copied into the app until you remove them from the history. Once a day the app asks GitHub for a new version, this can be turned off.
 
