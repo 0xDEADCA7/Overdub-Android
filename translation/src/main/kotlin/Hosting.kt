@@ -49,6 +49,8 @@ val HOSTINGS = listOf(
         "Litterbox", "litterbox", "https://litterbox.catbox.moe/resources/internals/api.php", "fileToUpload",
         listOf(Param("reqtype", "fileupload"), Param("time", "1h")), term = "хранит час", limit = 1024L * 1024 * 1024,
     ),
+    // Сервер в Москве: выручает, когда до зарубежных не достучаться.
+    Hosting("FileLinks", "filelinks.ru", "https://filelinks.ru/", term = "хранит 30 дней"),
 )
 
 class Uploader(http: OkHttpClient) {
@@ -97,7 +99,8 @@ class Uploader(http: OkHttpClient) {
     /** Хостинги иногда отдают вместо файла страницу, и Яндекс тогда отвечает невнятным «видео недоступно». Ловим это заранее. */
     private fun check(link: String) {
         http.newCall(Request.Builder().url(link).header("Range", "bytes=0-99").build()).execute().use { response ->
-            if (!response.isSuccessful || response.body.contentType()?.type != "video") {
+            // Тип файла называют не все, но страница это всегда текст.
+            if (!response.isSuccessful || response.body.contentType()?.type == "text") {
                 throw IOException("Хостинг не отдаёт файл по прямой ссылке, попробуй другой")
             }
         }
