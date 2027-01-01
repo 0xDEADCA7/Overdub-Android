@@ -59,46 +59,49 @@ import bitrix.ui.Text
 
 @Composable
 fun SettingsPage(engine: Engine, state: State) =
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Edge, 0.dp, Edge, 8.dp), Arrangement.spacedBy(10.dp)) {
-        Group("Аккаунт") { Column(Modifier.padding(vertical = 16.dp), Arrangement.spacedBy(Bitrix.tokens.gap)) { Account(engine, state) } }
-        Group("Сеть") { Connection(engine, state) }
-        if (state.prefs.hosting == Hosting.Own) {
-            Group("Свой хостинг") { Column(Modifier.padding(vertical = 16.dp), Arrangement.spacedBy(8.dp)) { OwnHosting(engine, state) } }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Edge, 8.dp, Edge, Edge), Arrangement.spacedBy(24.dp)) {
+        Group("Основные") {
+            Column(Modifier.padding(vertical = 16.dp), Arrangement.spacedBy(Bitrix.tokens.gap)) { Account(engine, state) }
+            Connection(engine, state)
+            if (state.prefs.hosting == Hosting.Own) OwnHosting(engine, state)
+            Parallel(engine, state)
+            Files(engine, state)
         }
-        Group("Перевод") { Parallel(engine, state) }
-        Group("Скачивание") { Files(engine, state) }
         state.diskError?.let { Text(it, size = 14.sp, color = Bitrix.tokens.error, lines = 4) }
         Group("Плеер") {
-            Setting("Включать следующий ролик") {
+            Setting("Включать следующий ролик", note = "Из того же плейлиста") {
                 Switch(state.prefs.autoplay, { on -> engine.changePrefs { it.copy(autoplay = on) } }, "Включать следующий ролик")
+            }
+            Setting("Жесты") {
+                Switch(state.prefs.gestures, { on -> engine.changePrefs { it.copy(gestures = on) } }, "Жесты")
             }
         }
         Group("Приложение") { Updates(engine, state) }
     }
 
 @Composable
-private fun Group(title: String, rows: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    Text(title, Modifier.padding(start = 24.dp).semantics { heading() }, 13.sp, FontWeight.Medium, Bitrix.tokens.muted)
+private fun Group(title: String, rows: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Text(title, Modifier.padding(start = 4.dp).semantics { heading() }, 20.sp, FontWeight.SemiBold)
     Card(rows = true) { rows() }
 }
 
 @Composable
 private fun Connection(engine: Engine, state: State) {
     val mode = state.prefs.proxy
-    Setting("Прокси") {
+    Setting("Прокси", note = "Для всей сети") {
         Dropdown(
             listOf("Как в Android", "Без прокси", "Свой"),
             mode.ordinal,
             { index -> engine.changePrefs { it.copy(proxy = ProxyMode.entries[index]) } },
             "Прокси",
-            Modifier.width(168.dp),
+            Modifier.width(156.dp),
         )
     }
     if (mode == ProxyMode.Custom) Proxy(engine, state)
 }
 
 @Composable
-private fun Parallel(engine: Engine, state: State) = Setting("Переводить одновременно") {
+private fun Parallel(engine: Engine, state: State) = Setting("Переводить одновременно", note = "Остальные ждут в очереди") {
     val counts = PARALLEL.toList()
     Dropdown(counts.map(Int::toString), counts.indexOf(state.prefs.parallel).coerceAtLeast(0), { index -> engine.changePrefs { it.copy(parallel = counts[index]) } }, "Переводить одновременно", Modifier.width(84.dp))
 }
@@ -107,10 +110,10 @@ private fun Parallel(engine: Engine, state: State) = Setting("Переводит
 private fun Files(engine: Engine, state: State) {
     val prefs = state.prefs
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder -> folder?.let(engine::useFolder) }
-    Setting("Папка") {
+    Setting("Папка", note = "Куда сохранять ролики") {
         Button(prefs.folder?.let(::folderName) ?: "Загрузки", { picker.launch(null) }, height = 40.dp)
     }
-    Setting("Качество") {
+    Setting("Качество", note = "При скачивании") {
         val chosen = QUALITIES.indexOf(prefs.quality).coerceAtLeast(0)
         Dropdown(QUALITIES.map { "${it}p" }, chosen, { index -> engine.changePrefs { it.copy(quality = QUALITIES[index]) } }, "Качество при скачивании", Modifier.width(124.dp))
     }
@@ -150,27 +153,30 @@ private fun OwnHosting(engine: Engine, state: State) {
     val address = field.text.trim().toString()
     val known = OwnHosting.parse(address) != null
     DisposableEffect(Unit) { onDispose { engine.useHosting(field.text.trim().toString(), check = false) } }
-    BitrixTheme(t.copy(height = 46.dp)) {
-        Field(field, "Адрес загрузки", Modifier.fillMaxWidth(), keyboard = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri))
+    Column(Modifier.padding(top = 8.dp, bottom = 16.dp), Arrangement.spacedBy(8.dp)) {
+        Text("Свой хостинг", weight = FontWeight.Medium)
+        BitrixTheme(t.copy(height = 46.dp)) {
+            Field(field, "Адрес загрузки", Modifier.fillMaxWidth(), keyboard = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri))
+        }
+        val ready = known && state.hostingCheck != Check.Running
+        Button("Проверить", { engine.useHosting(address, check = true) }, kind = if (ready) Kind.Alt else Kind.Off, height = 40.dp)
+        val check = state.hostingCheck.takeIf { address == state.hostingAddress } ?: Check.No
+        val (words, color) = when {
+            !known && address.isNotEmpty() -> "Нужен адрес с https, а за ним через пробел поля формы, если они требуются" to t.muted
+            check == Check.Running -> "Отправляю пробный файл" to t.muted
+            check == Check.Done -> "Работает" to t.ink
+            check is Check.Failed -> check.error to t.error
+            else -> "Например, https://litterbox.catbox.moe/resources/internals/api.php reqtype=fileupload time=1h fileToUpload" to t.muted
+        }
+        Text(words, size = 14.sp, color = color, lines = 5)
     }
-    val ready = known && state.hostingCheck != Check.Running
-    Button("Проверить", { engine.useHosting(address, check = true) }, kind = if (ready) Kind.Alt else Kind.Off, height = 40.dp)
-    val check = state.hostingCheck.takeIf { address == state.hostingAddress } ?: Check.No
-    val (words, color) = when {
-        !known && address.isNotEmpty() -> "Нужен адрес с https, а за ним через пробел поля формы, если они требуются" to t.muted
-        check == Check.Running -> "Отправляю пробный файл" to t.muted
-        check == Check.Done -> "Работает" to t.ink
-        check is Check.Failed -> check.error to t.error
-        else -> "Например, https://litterbox.catbox.moe/resources/internals/api.php reqtype=fileupload time=1h fileToUpload" to t.muted
-    }
-    Text(words, size = 14.sp, color = color, lines = 5)
 }
 
 @Composable
 private fun Updates(engine: Engine, state: State) {
     val update = state.update
     val note = when (update) {
-        Update.Idle -> ""
+        Update.Idle -> "Обновления с GitHub"
         Update.Checking -> "Проверяю"
         Update.NoReleases -> "Релизов ещё нет"
         Update.Latest -> "Последняя"
@@ -185,7 +191,7 @@ private fun Updates(engine: Engine, state: State) {
             else -> Small("Проверить") { engine.updater.check() }
         }
     }
-    Setting("Узнавать о новых версиях") {
+    Setting("Узнавать о новых версиях", note = "Раз в день") {
         Switch(state.prefs.updates, { on -> engine.changePrefs { it.copy(updates = on) } }, "Узнавать о новых версиях")
     }
 }

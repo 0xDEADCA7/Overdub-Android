@@ -278,7 +278,7 @@ private fun Fullscreen(on: Boolean, wide: Boolean) {
 @Composable
 private fun Screen(engine: Engine, state: State, watching: Watching, playing: Playing?, subtitles: Boolean, covered: Int, onTap: () -> Unit) {
     val t = Bitrix.tokens
-    Box(Modifier.fillMaxSize().gestures(playing, onTap), Alignment.Center) {
+    Box(Modifier.fillMaxSize().gestures(playing, state.prefs.gestures, onTap), Alignment.Center) {
         if (playing != null) Picture(playing)
         val problem = watching.error ?: playing?.error
         when {
@@ -304,14 +304,16 @@ private fun Picture(playing: Playing) = key(playing) {
 
 /** Двойное нажатие слева и справа перематывает, удержание ускоряет. */
 @Composable
-private fun Modifier.gestures(playing: Playing?, onTap: () -> Unit): Modifier {
+private fun Modifier.gestures(playing: Playing?, on: Boolean, onTap: () -> Unit): Modifier {
     val tap by rememberUpdatedState(onTap)
     return semantics {
         onClick("Пауза") {
             tap()
             true
         }
-    }.pointerInput(playing) {
+    }.pointerInput(playing, on) {
+        // Без двойного нажатия одиночное срабатывает сразу.
+        if (!on) return@pointerInput detectTapGestures { tap() }
         detectTapGestures(
             onPress = {
                 tryAwaitRelease()
