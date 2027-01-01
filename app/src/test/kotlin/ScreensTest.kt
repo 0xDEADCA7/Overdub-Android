@@ -24,9 +24,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import app.overdub.engine.Check
 import app.overdub.engine.Engine
 import app.overdub.engine.Update
 import app.overdub.engine.Follow
@@ -45,8 +45,8 @@ import app.overdub.storage.Place
 import app.overdub.storage.Prefs
 import app.overdub.storage.ProxyMode
 import app.overdub.storage.Source
-import app.overdub.translation.Hosting
 import app.overdub.translation.Login
+import app.overdub.translation.Param
 import app.overdub.ui.MainScreen
 import app.overdub.youtube.PlaylistLink
 import bitrix.ui.BitrixTheme
@@ -104,7 +104,7 @@ class ScreensTest {
 
     @Test
     @Config(qualifiers = "w360dp-h704dp-xhdpi")
-    fun narrow() = draw("narrow") { it.copy(prefs = it.prefs.copy(hosting = Hosting.Lain)) }
+    fun narrow() = draw("narrow") { it.copy(prefs = it.prefs.copy(hosting = "Lain")) }
 
     @Test
     fun chosen() {
@@ -132,20 +132,25 @@ class ScreensTest {
     }
 
     @Test
-    fun `explains an own hosting`() {
-        draw("hosting empty") { it.copy(page = Page.Settings, prefs = it.prefs.copy(hosting = Hosting.Own)) }
+    fun `hosting is made from a command and edited by fields`() {
+        draw("hostings") { it.copy(page = Page.Settings, update = Update.Found("0.3.0")) }
+        compose.onNodeWithText("Хостинг").performClick()
+        save("hostings", compose.onNodeWithTag("screen"))
+        compose.onNodeWithText("Добавить").performClick()
         compose.onNodeWithText("Как это?").performClick()
         save("hosting help", compose.onNode(isDialog()))
-        compose.onNodeWithText("Вставить готовую команду").performClick()
+        compose.onNodeWithText("Понятно").performClick()
         compose.onNode(isDialog()).assertDoesNotExist()
-        save("hosting example", compose.onNodeWithTag("screen"))
-    }
-
-    @Test
-    fun `own hosting`() {
-        draw("hosting") { it.copy(page = Page.Settings, hostingAddress = "https://0x0.st", hostingCheck = Check.Done, update = Update.Found("0.3.0"), prefs = it.prefs.copy(hosting = Hosting.Own)) }
-        compose.onNodeWithText("Свой хостинг").performClick()
-        save("hosting", compose.onNodeWithTag("screen"))
+        compose.onNodeWithContentDescription("curl", substring = true).performTextInput("curl -H 'Authorization: Bearer abc' -F time=1h -F 'files[]=@cat.png' https://files.example.com/upload")
+        save("hosting curl", compose.onNodeWithTag("screen"))
+        compose.onNodeWithText("Конструктор").performClick()
+        save("hosting form", compose.onNodeWithTag("screen"))
+        compose.onNodeWithContentDescription("Использовать по умолчанию").performClick()
+        compose.onNodeWithText("Сохранить").performClick()
+        val own = engine.state.value.hosting
+        assertEquals(listOf("files.example.com", "https://files.example.com/upload", "files[]"), listOf(own.title, own.address, own.file))
+        assertEquals(listOf(Param("time", "1h")) to listOf(Param("Authorization", "Bearer abc")), own.fields to own.headers)
+        save("hosting added", compose.onNodeWithTag("screen"))
     }
 
     @Test

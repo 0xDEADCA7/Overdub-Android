@@ -1,6 +1,6 @@
 package app.overdub.storage
 
-import app.overdub.translation.Hosting
+import app.overdub.translation.HOSTINGS
 import app.overdub.translation.isLivelySupported
 import kotlinx.serialization.Serializable
 
@@ -31,7 +31,8 @@ data class Prefs(
     val volume: Float = 0.15f,
     val subtitles: Boolean = true,
     val lively: Boolean = false,
-    val hosting: Hosting = Hosting.TmpFiles,
+    /** Какой из хостингов в настройках. Сами они лежат в [Vault]: в них бывают ключи. */
+    val hosting: String = HOSTINGS.first().id,
 ) {
     val options get() = Options(from, to, if (voiceOver) volume else 0f, hosting, subtitles, lively && isLivelySupported(to))
 }

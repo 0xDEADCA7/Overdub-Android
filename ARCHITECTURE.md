@@ -61,7 +61,7 @@ Sources lie right in `src/main/kotlin`, without folders for the common `app.over
 - Only YouTube links open: yt-dlp does not run on Android.
 - A file is watched at once and saved on request, like a link. The desktop version always makes a file.
 - An update needs a tap: Android does not let an app replace itself silently.
-- You can add a hosting of your own.
+- The list of hostings can be edited. It is kept in `Vault`, because a hosting may need a key. Everything else refers to a hosting by its `id`.
 - The unpacked voice takes about 300 MB per hour of video while the player is open.
 - The Yandex protocol exists here and in `yandex.rs`. When Yandex changes something, both need a fix.
 - The interface is only in Russian. The texts lie in the code and have to move to resources before a second language.

@@ -3,6 +3,8 @@ package app.overdub.storage
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import app.overdub.translation.Account
+import app.overdub.translation.HOSTINGS
+import app.overdub.translation.Hosting
 import java.io.File
 import java.io.IOException
 import java.security.GeneralSecurityException
@@ -14,7 +16,7 @@ import javax.crypto.spec.GCMParameterSpec
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
-/** Секреты: вход в Яндекс и адрес прокси. Ключ к ним лежит в хранилище Android и не покидает телефон. */
+/** Секреты: вход в Яндекс, адрес прокси и хостинги с их ключами. Ключ к ним лежит в хранилище Android и не покидает телефон. */
 class Vault(private val folder: File) {
     /** Пусто, если такого секрета нет или прочитать его больше нельзя. */
     fun read(name: String): String? {
@@ -56,6 +58,15 @@ class Vault(private val folder: File) {
 
     fun write(account: Account) = write(ACCOUNT, Json.encodeToString(account))
 
+    /** Список хостингов из настроек или тот, с которым приложение ставится. */
+    fun readHostings(): List<Hosting> = try {
+        read(HOSTING)?.let { Json.decodeFromString<List<Hosting>>(it) }.orEmpty().ifEmpty { HOSTINGS }
+    } catch (_: SerializationException) {
+        HOSTINGS
+    }
+
+    fun write(hostings: List<Hosting>) = write(HOSTING, Json.encodeToString(hostings))
+
     fun removeAccount() = remove(ACCOUNT)
 
     private fun key(): SecretKey {
@@ -70,6 +81,7 @@ class Vault(private val folder: File) {
 }
 
 private const val ACCOUNT = "yandex"
+private const val HOSTING = "hosting"
 private const val STORE = "AndroidKeyStore"
 private const val KEY = "overdub"
 private const val CIPHER = "AES/GCM/NoPadding"

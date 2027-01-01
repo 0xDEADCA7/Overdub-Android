@@ -7,9 +7,6 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,20 +17,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -42,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.overdub.BuildConfig
 import app.overdub.ProxyAddress
-import app.overdub.engine.Check
 import app.overdub.engine.Engine
 import app.overdub.engine.ProxyCheck
 import app.overdub.engine.SignIn
@@ -51,7 +39,6 @@ import app.overdub.engine.Update
 import app.overdub.storage.PARALLEL
 import app.overdub.storage.ProxyMode
 import app.overdub.storage.QUALITIES
-import app.overdub.translation.OwnHosting
 import bitrix.ui.Avatar
 import bitrix.ui.Bitrix
 import bitrix.ui.BitrixTheme
@@ -61,7 +48,6 @@ import bitrix.ui.Dropdown
 import bitrix.ui.Edge
 import bitrix.ui.Field
 import bitrix.ui.Gap
-import bitrix.ui.Icon
 import bitrix.ui.Kind
 import bitrix.ui.Presence
 import bitrix.ui.Setting
@@ -74,14 +60,7 @@ fun SettingsPage(engine: Engine, state: State) =
         Group("Основные") {
             Column(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(Bitrix.tokens.gap)) { Account(engine, state) }
             Connection(engine, state)
-            // С главного экрана сюда приходят именно за ним, тогда он уже раскрыт.
-            var hosting by rememberSaveable { mutableStateOf(state.needsHosting) }
-            val turn by animateFloatAsState(if (hosting) 90f else -90f)
-            Setting("Свой хостинг", Modifier.clickable(null, null, role = Role.DropdownList) { hosting = !hosting }) {
-                // Стрелка стоит под стрелками выпадающих списков.
-                Icon(Icon.Back, Modifier.padding(end = 10.dp).rotate(turn))
-            }
-            AnimatedVisibility(hosting) { OwnHosting(engine, state) }
+            Hostings(engine, state)
             Parallel(engine, state)
             Files(engine, state)
         }
@@ -161,36 +140,6 @@ private fun Proxy(engine: Engine, state: State) {
             else -> "" to t.muted
         }
         if (words.isNotEmpty()) Text(words, size = 14.sp, color = color, lines = 3)
-    }
-}
-
-@Composable
-private fun OwnHosting(engine: Engine, state: State) {
-    val t = Bitrix.tokens
-    val field = rememberTextFieldState(state.hostingAddress)
-    val address = field.text.trim().toString()
-    val known = OwnHosting.parse(address) != null
-    DisposableEffect(Unit) { onDispose { engine.useHosting(field.text.trim().toString(), check = false) } }
-    Column(Modifier.padding(bottom = 16.dp), Arrangement.spacedBy(8.dp)) {
-        BitrixTheme(t.copy(height = 46.dp)) {
-            Field(field, "Команда curl", Modifier.fillMaxWidth(), keyboard = KeyboardOptions(autoCorrectEnabled = false))
-        }
-        val ready = known && state.hostingCheck != Check.Running
-        var help by remember { mutableStateOf(false) }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Small("Проверить", if (ready) Kind.Alt else Kind.Off) { engine.useHosting(address, check = true) }
-            Small("Как это?") { help = true }
-        }
-        if (help) HostingHelp(onExample = { field.setTextAndPlaceCursorAtEnd(it); help = false }, onClose = { help = false })
-        val check = state.hostingCheck.takeIf { address == state.hostingAddress } ?: Check.No
-        val (words, color) = when {
-            !known && address.isNotEmpty() -> "Это не похоже на команду загрузки файла. Нажми «Как это?», там написано, где её взять" to t.muted
-            check == Check.Running -> "Отправляю пробный файл" to t.muted
-            check == Check.Done -> "Работает" to t.ink
-            check is Check.Failed -> check.error to t.error
-            else -> "" to t.muted
-        }
-        if (words.isNotEmpty()) Text(words, size = 14.sp, color = color, lines = 5)
     }
 }
 

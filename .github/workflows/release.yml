@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: 0xDEADCA7/Bitrix-UI-Compose
-          ref: 525064ae35c8260caec0933a21b4a9e8480b0493
+          ref: 3ed765612962621f36feef07130a49ba6168005b
           path: Bitrix-UI-Compose
       - uses: actions/setup-java@v6
         with:

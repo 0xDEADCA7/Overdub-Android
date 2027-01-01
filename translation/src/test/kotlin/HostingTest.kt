@@ -6,24 +6,32 @@ import org.junit.Test
 
 class HostingTest {
     @Test
-    fun `own hosting is a curl command`() {
-        val catbox = OwnHosting.parse("""curl -F "reqtype=fileupload" -F "userhash=a=b" -F "fileToUpload=@cute cat.png" https://catbox.moe/user/api.php""")!!
+    fun `curl command is read`() {
+        val catbox = parseCurl("""curl -F "reqtype=fileupload" -F "userhash=a=b" -F "fileToUpload=@cute cat.png" https://catbox.moe/user/api.php""")!!
         assertEquals("https://catbox.moe/user/api.php" to "fileToUpload", catbox.address to catbox.file)
-        assertEquals(listOf("reqtype" to "fileupload", "userhash" to "a=b"), catbox.extra)
-        val short = OwnHosting.parse("curl -sF'files[]=@\"a.png\"' https://pomf.lain.la/upload.php")!!
-        assertEquals("files[]", short.file)
-        val long = OwnHosting.parse("curl -X POST https://a.b/upload \\\n  -H 'Authorization: Bearer x:y' \\\n  --form file=@a.mp4 -Ftime=1h")!!
+        assertEquals(listOf(Param("reqtype", "fileupload"), Param("userhash", "a=b")), catbox.fields)
+        assertEquals("files[]", parseCurl("curl -sF'files[]=@\"a.png\"' https://pomf.lain.la/upload.php")!!.file)
+        val long = parseCurl("curl -X POST https://a.b/upload \\\n  -H 'Authorization: Bearer x:y' -b 'a=1; b=2' \\\n  --form file=@a.mp4 -Fbuh=1h")!!
         assertEquals("file", long.file)
-        assertEquals(listOf("time" to "1h"), long.extra)
-        assertEquals(listOf("Authorization" to "Bearer x:y"), long.headers)
+        assertEquals(listOf(Param("buh", "1h")), long.fields)
+        assertEquals(listOf(Param(KEY, "Bearer x:y"), Param(COOKIE, "a=1; b=2")), long.headers)
+        assertEquals(listOf(Param(KEY, "Basic YTpi")), parseCurl("curl -u a:b -F f=@a https://a.b")!!.headers)
     }
 
     @Test
-    fun `own hosting may be just an address`() {
-        val own = OwnHosting.parse(" https://0x0.st ")!!
-        assertEquals("https://0x0.st/" to "file", own.address to own.file)
+    fun `command may be just an address`() {
+        val own = parseCurl(" https://0x0.st ")!!
+        assertEquals("https://0x0.st" to "file", own.address to own.file)
         for (wrong in listOf("", "0x0.st", "http://0x0.st", "https://", "curl https://a.b", "curl -F time=1h https://a.b", "curl -F file=@a http://a.b", "curl https://a.b -F")) {
-            assertNull(wrong, OwnHosting.parse(wrong))
+            assertNull(wrong, parseCurl(wrong))
+        }
+    }
+
+    @Test
+    fun `command made from a hosting is read back`() {
+        val own = Hosting("", "", "https://a.b/up", "f[]", listOf(Param("json", "{\"a\": 1}"), Param("empty", "")), listOf(Param(KEY, "Bearer x")))
+        for (hosting in HOSTINGS + own) {
+            assertEquals(hosting.copy(id = "", title = "", term = "", limit = Long.MAX_VALUE), parseCurl(hosting.toCurl()))
         }
     }
 

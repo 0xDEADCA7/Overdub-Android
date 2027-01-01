@@ -195,8 +195,9 @@ private fun Settings(engine: Engine, state: State) = BitrixTheme(Bitrix.tokens.c
         }
     }
     Line("Субтитры") { Switch(prefs.subtitles, { on -> engine.changePrefs { it.copy(subtitles = on) } }, "Субтитры") }
-    Line("Хостинг", prefs.hosting.term) {
-        Dropdown(Hosting.entries.map(Hosting::title), prefs.hosting.ordinal, { index -> engine.changePrefs { it.copy(hosting = Hosting.entries[index]) } }, "Хостинг", width)
+    Line("Хостинг", state.hosting.term) {
+        val all = state.hostings
+        Dropdown(all.map(Hosting::title), all.indexOf(state.hosting), { index -> engine.changePrefs { it.copy(hosting = all[index].id) } }, "Хостинг", width)
     }
 }
 
@@ -232,9 +233,6 @@ private fun ActionButton(engine: Engine, state: State) {
     val modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
     if (state.needsLogin) {
         return Button("Войти в Яндекс для живых голосов", { engine.open(Page.Settings) }, modifier, Kind.Main)
-    }
-    if (state.needsHosting) {
-        return Button("Указать свой хостинг", { engine.open(Page.Settings) }, modifier, Kind.Main)
     }
     val chosen = isLink(engine.link.text) || state.chosen.isNotEmpty()
     val ready = chosen && state.prefs.from != state.prefs.to && state.import !is Import.Loading

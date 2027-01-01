@@ -19,7 +19,8 @@ import app.overdub.storage.Source
 import app.overdub.storage.Vault
 import app.overdub.translation.AuthRequired
 import app.overdub.translation.Login
-import app.overdub.translation.OwnHosting
+import app.overdub.translation.HOSTINGS
+import app.overdub.translation.Hosting
 import app.overdub.translation.Uploader
 import app.overdub.youtube.PLAYLIST_LIMIT
 import app.overdub.youtube.PlaylistLink
@@ -29,6 +30,7 @@ import app.overdub.youtube.playlist
 import bitrix.ui.Toasts
 import java.io.File
 import java.io.IOException
+import java.util.UUID
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -91,6 +93,7 @@ class Engine(internal val context: Context) {
         shared.sweep(now.items.map(Item::source))
         keep({ it.prefs }, prefsFile::write)
         keep(State::saved, queueFile::write)
+        keep(State::hostings, vault::write)
         keep({ state -> state.items.mapNotNull(Item::entry) }, historyFile::write)
         checkFiles()
     }
@@ -102,7 +105,7 @@ class Engine(internal val context: Context) {
             val status = it.error?.let(Status::Failed) ?: Status.Queued
             Item(Random.nextLong(), it.source, it.title, status, options = it.options, place = it.place)
         }
-        return State(prefsFile.read(), done + waiting, paused = queue.paused, account = vault.readAccount(), proxyAddress = vault.read(PROXY).orEmpty(), hostingAddress = vault.read(HOSTING).orEmpty())
+        return State(prefsFile.read(), done + waiting, paused = queue.paused, account = vault.readAccount(), proxyAddress = vault.read(PROXY).orEmpty(), hostings = vault.readHostings())
     }
 
     /** Записывает часть состояния на диск, когда она меняется. */
@@ -129,9 +132,9 @@ class Engine(internal val context: Context) {
         pump()
     }
 
-    fun open(tab: Tab) = change { it.copy(tab = tab, page = null) }
+    fun open(tab: Tab) = change { it.copy(tab = tab, page = null, editing = null) }
 
-    fun open(page: Page?) = change { it.copy(page = page) }
+    fun open(page: Page?) = change { it.copy(page = page, editing = it.editing.takeIf { page != null }) }
 
     /** Приложение на экране: можно продолжить то, что прервалось в прошлый раз. */
     fun resume() {
@@ -249,7 +252,7 @@ class Engine(internal val context: Context) {
 
     /** Завершает «Перевести», если кнопка ждала содержимого ссылки. */
     private fun submitImported(): Boolean {
-        val submit = submitImport && !state.value.needsLogin && !state.value.needsHosting
+        val submit = submitImport && !state.value.needsLogin 
         submitImport = false
         if (submit) submit()
         return submit
@@ -322,7 +325,7 @@ class Engine(internal val context: Context) {
         val isNew = state.value.item(id)?.entry == null
         changeItem(id) { it.copy(status = Status.Running(Progress("Начинаю"))) }
         val status = try {
-            val done = work.translate(source, options, state.value.account?.token, OwnHosting.parse(state.value.hostingAddress), { title -> changeItem(id) { it.copy(title = title) } }) { progress ->
+            val done = work.translate(source, options, state.value.account?.token, state.value.hosting(options.hosting), { title -> changeItem(id) { it.copy(title = title) } }) { progress ->
                 changeItem(id) { it.copy(status = Status.Running(progress)) }
             }
             done.subtitles?.let { words -> withContext(disk) { subtitles(id).apply { parentFile?.mkdirs() }.writeText(words) } }
@@ -499,23 +502,33 @@ class Engine(internal val context: Context) {
         }
     }
 
-    /** Берёт адрес из поля целиком, как и прокси. Проверка отправляет на хостинг крошечный файл. */
-    fun useHosting(address: String, check: Boolean) {
-        if (address != state.value.hostingAddress) {
-            change { it.copy(hostingAddress = address, hostingCheck = Check.No) }
-            scope.launch(disk) { runCatching { if (address.isEmpty()) vault.remove(HOSTING) else vault.write(HOSTING, address) } }
-        }
-        val own = OwnHosting.parse(address)
-        if (!check || own == null) return
-        change { it.copy(hostingCheck = Check.Running) }
+    /** Открывает хостинг для правки, а без него заводит новый. */
+    fun editHosting(hosting: Hosting?) =
+        change { it.copy(page = Page.Hosting, editing = hosting ?: Hosting(UUID.randomUUID().toString(), "", ""), hostingCheck = null) }
+
+    fun saveHosting(hosting: Hosting, isMain: Boolean) {
+        val all = state.value.hostings
+        val hostings = if (all.any { it.id == hosting.id }) all.map { if (it.id == hosting.id) hosting else it } else all + hosting
+        val main = state.value.hosting.id
+        val chosen = if (isMain) hosting.id else if (main == hosting.id) hostings.first { it.id != main }.id else main
+        change { it.copy(hostings = hostings, prefs = it.prefs.copy(hosting = chosen), page = Page.Settings) }
+    }
+
+    fun removeHosting(id: String) = change { state -> state.copy(hostings = state.hostings.filter { it.id != id }, page = Page.Settings) }
+
+    /** Возвращает хостинги, с которыми приложение ставится. Добавленные остаются. */
+    fun restoreHostings() = change { state -> state.copy(hostings = HOSTINGS + state.hostings.filter { own -> HOSTINGS.none { it.id == own.id } }) }
+
+    fun checkHosting(hosting: Hosting) {
+        change { it.copy(hostingCheck = HostingCheck(hosting, Check.Running)) }
         scope.launch {
             val result = try {
-                runInterruptible(Dispatchers.IO) { Uploader(network.http).test(own) }
+                runInterruptible(Dispatchers.IO) { Uploader(network.http).test(hosting) }
                 Check.Done
             } catch (error: Exception) {
                 Check.Failed(explain(error))
             }
-            change { if (it.hostingAddress == address) it.copy(hostingCheck = result) else it }
+            change { if (it.hostingCheck?.hosting == hosting) it.copy(hostingCheck = HostingCheck(hosting, result)) else it }
         }
     }
 
@@ -534,4 +547,3 @@ internal suspend fun isCancelled() = !currentCoroutineContext().isActive
 fun isLink(text: CharSequence): Boolean = isVideoLink(text.toString()) || PlaylistLink.find(text.toString()) != null
 
 private const val PROXY = "proxy"
-private const val HOSTING = "hosting"

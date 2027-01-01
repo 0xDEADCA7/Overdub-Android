@@ -14,5 +14,5 @@ First public release.
 - Double taps to seek by ten seconds, holding a finger for double speed, subtitles, full screen and autoplay of the next video.
 - Save a video with the mixed sound and subtitles.
 - Lively voices for translation into Russian, with a Yandex account.
-- HTTP and SOCKS5 proxies, and a hosting of your own for the sound.
+- HTTP and SOCKS5 proxies, and a list of hostings for the sound, where you can add your own.
 - Updates from GitHub releases.

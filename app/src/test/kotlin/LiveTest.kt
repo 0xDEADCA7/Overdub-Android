@@ -1,6 +1,6 @@
 package app.overdub
 
-import app.overdub.translation.Hosting
+import app.overdub.translation.HOSTINGS
 import app.overdub.translation.Order
 import app.overdub.translation.Stage
 import app.overdub.translation.Translator
@@ -22,7 +22,7 @@ import org.junit.Test
 class LiveTest {
     private val http = OkHttpClient()
     private val translator = Translator(Yandex(http), Uploader(http))
-    private val order = Order("auto", "ru", Hosting.TmpFiles, null)
+    private val order = Order("auto", "ru", HOSTINGS.first(), null)
     private val link: String? = System.getProperty("live")
 
     @Test
@@ -48,6 +48,13 @@ class LiveTest {
         val sound = suspend { fetch(http, video.sound!!, File.createTempFile("sound", ".mp4")) }
         val voice = translator.voice(null, video.duration, order, sound) { report(it) }
         println("озвучка файла готова: ${voice.address.isNotEmpty()}")
+    }
+
+    /** Отвечают ли хостинги, с которыми приложение ставится. */
+    @Test
+    fun `hostings take a file`() {
+        assumeNotNull(link)
+        for (hosting in HOSTINGS) println("${hosting.title}: ${runCatching { Uploader(http).test(hosting) }.exceptionOrNull() ?: "работает"}")
     }
 
     @Test

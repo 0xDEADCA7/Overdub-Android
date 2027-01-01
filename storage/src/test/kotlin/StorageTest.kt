@@ -1,6 +1,5 @@
 package app.overdub.storage
 
-import app.overdub.translation.Hosting
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,7 +11,7 @@ import org.junit.rules.TemporaryFolder
 class StorageTest {
     @get:Rule val folder = TemporaryFolder()
 
-    private val options = Options("auto", "ru", 0.15f, Hosting.TmpFiles, subtitles = true, lively = false)
+    private val options = Options("auto", "ru", 0.15f, "TmpFiles", subtitles = true, lively = false)
     private val entry = Entry(1, Source.Link("https://youtu.be/AbC"), "Ёлки и сосны", options, 5, Stream(listOf("p"), "v", 0))
 
     @Test
@@ -32,7 +31,7 @@ class StorageTest {
 
     @Test
     fun `settings of another version are read`() {
-        val file = folder.newFile("prefs.json").apply { writeText("""{"quality":720,"hosting":"Gone","later":1}""") }
+        val file = folder.newFile("prefs.json").apply { writeText("""{"quality":720,"parallel":null,"later":1}""") }
         assertEquals(Prefs(quality = 720), JsonFile(file, Prefs.serializer(), Prefs()).read())
     }
 

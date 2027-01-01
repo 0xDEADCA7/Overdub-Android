@@ -18,7 +18,7 @@
 
 ## Privacy
 
-When Yandex cannot open a video by its link, and always for your own files, the sound is uploaded to a temporary public hosting, usually for an hour. Anyone who has the link can listen to it during that time. **Do not send private recordings.** You can choose your own hosting instead: paste the `curl` command from its API page into the settings.
+When Yandex cannot open a video by its link, and always for your own files, the sound is uploaded to a temporary public hosting, usually for an hour. Anyone who has the link can listen to it during that time. **Do not send private recordings.** You can add your own hosting in the settings: paste the `curl` command from its API page or fill in the address, parameters, key and cookies.
 
 Files shared from other apps are copied into the app until you remove them from the history. Once a day the app asks GitHub for a new version, this can be turned off.
 

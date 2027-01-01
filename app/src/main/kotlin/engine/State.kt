@@ -10,9 +10,9 @@ import app.overdub.storage.Queue
 import app.overdub.storage.Source
 import app.overdub.translation.Account
 import app.overdub.translation.Cues
+import app.overdub.translation.HOSTINGS
 import app.overdub.translation.Hosting
 import app.overdub.translation.Login
-import app.overdub.translation.OwnHosting
 import app.overdub.translation.Stage
 import app.overdub.youtube.PlaylistLink
 
@@ -109,8 +109,9 @@ sealed interface Import {
 enum class Tab(val title: String) { Translate("Перевод"), Queue("Очередь"), History("История") }
 
 /** Страница поверх вкладок, с неё возвращаются кнопкой «Назад». */
-enum class Page(val title: String) {
+enum class Page(val title: String, val parent: Page? = null) {
     Settings("Настройки"),
+    Hosting("Хостинг", Settings),
 
     /** Всё, что выбрано, но ещё не отправлено на перевод. */
     Chosen("Выбранное"),
@@ -145,9 +146,10 @@ sealed interface ProxyCheck {
     data class Failed(val error: String) : ProxyCheck
 }
 
-/** Проверка своего хостинга. */
+/** Проверка хостинга. Она относится только к тем полям, с которыми началась. */
+data class HostingCheck(val hosting: Hosting, val result: Check)
+
 sealed interface Check {
-    data object No : Check
     data object Running : Check
     data object Done : Check
     data class Failed(val error: String) : Check
@@ -179,9 +181,10 @@ data class State(
     val signInError: String? = null,
     val proxyAddress: String = "",
     val proxyCheck: ProxyCheck = ProxyCheck.No,
-    /** Адрес своего хостинга так, как его написали в настройках. */
-    val hostingAddress: String = "",
-    val hostingCheck: Check = Check.No,
+    val hostings: List<Hosting> = HOSTINGS,
+    /** Хостинг, который сейчас правят. Нового ещё нет в [hostings]. */
+    val editing: Hosting? = null,
+    val hostingCheck: HostingCheck? = null,
     val update: Update = Update.Idle,
     /** Почему очередь, история или настройки не сохранились. */
     val diskError: String? = null,
@@ -193,8 +196,10 @@ data class State(
     /** Без входа живых голосов не будет. */
     val needsLogin get() = prefs.options.lively && account == null
 
-    /** Выбран свой хостинг, а адреса у него нет. */
-    val needsHosting get() = prefs.hosting == Hosting.Own && OwnHosting.parse(hostingAddress) == null
+    val hosting get() = hosting(prefs.hosting)
+
+    /** Хостинг могли удалить, пока ролик ждал своей очереди. */
+    fun hosting(id: String) = hostings.find { it.id == id } ?: hostings.first()
 
     fun item(id: Long) = items.find { it.id == id }
     fun saved() = Queue(paused, items.mapNotNull(Item::toOrder))

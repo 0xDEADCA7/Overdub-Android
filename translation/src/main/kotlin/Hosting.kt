@@ -4,12 +4,6 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -19,44 +13,43 @@ import okhttp3.RequestBody
 import okio.BufferedSink
 import okio.source
 
-/** Временные файлообменники: Яндексу нужна прямая ссылка, а не файл. Запись там доступна всем, у кого есть ссылка. */
+/** Параметр запроса или заголовок. */
 @Serializable
-enum class Hosting(val title: String, val term: String, internal val limit: Long) {
-    TmpFiles("tmpfiles.org", "хранит час", 100L * 1024 * 1024),
-    Lain("pomf.lain.la", "срок не указан", 1024L * 1024 * 1024),
-
-    /** Адрес у него в настройках, см. [OwnHosting]. */
-    Own("Свой", "из настроек", Long.MAX_VALUE),
-}
+data class Param(val name: String, val value: String)
 
 /**
- * Хостинг, который добавили сами. Записан командой curl, как в описании API почти любого хостинга:
- * `curl -F "reqtype=fileupload" -F "fileToUpload=@cat.mp4" https://catbox.moe/user/api.php`.
+ * Хостинг для звука: Яндексу нужна прямая ссылка, а не файл. Запись там доступна всем, у кого есть ссылка.
  *
- * Один адрес без команды тоже подходит, файл тогда уходит в поле `file`: так принято у большинства.
+ * Файл уходит формой в поле [file], рядом с ним [fields]. Список хостингов меняют в настройках, и в [headers] бывает ключ,
+ * поэтому вне хранилища секретов на хостинг ссылаются по [id].
  */
-class OwnHosting(val address: String, val file: String, val extra: List<Pair<String, String>>, val headers: List<Pair<String, String>>) {
-    companion object {
-        fun parse(text: String): OwnHosting? {
-            // Длинную команду переносят на новую строку обратной чертой.
-            val words = WORD.findAll(text.replace(Regex("\\\\\\s"), " ")).map { it.value.replace(Regex("[\"']"), "") }.toList()
-            val address = words.find { it.startsWith("https://") }?.toHttpUrlOrNull() ?: return null
-            val (files, extra) = words.after('F', "--form", "--form-string").map { it.cut('=') }.partition { it.second.startsWith("@") }
-            val file = if (words.size == 1) "file" else files.singleOrNull()?.first ?: return null
-            return OwnHosting(address.toString(), file, extra, words.after('H', "--header").map { it.cut(':') })
-        }
+@Serializable
+data class Hosting(
+    val id: String,
+    val title: String,
+    val address: String,
+    val file: String = "file",
+    val fields: List<Param> = emptyList(),
+    val headers: List<Param> = emptyList(),
+    /** Сколько там лежит файл, если это известно. */
+    val term: String = "",
+    val limit: Long = Long.MAX_VALUE,
+) {
+    val host get() = address.toHttpUrlOrNull()?.host.orEmpty()
 
-        /** Значения ключа [short]: он бывает отдельно, слитно со значением и вместе с другими, как в `-sF`. */
-        private fun List<String>.after(short: Char, vararg long: String) = mapIndexedNotNull { index, word ->
-            val value = if (word in long) "" else Regex("-\\w*?$short(.*)").matchEntire(word)?.groupValues?.get(1)
-            value?.ifEmpty { getOrNull(index + 1) }
-        }
-
-        private fun String.cut(by: Char) = substringBefore(by).trim() to substringAfter(by, "").trim()
-
-        private val WORD = Regex("(?:\"[^\"]*\"|'[^']*'|[^\\s\"'])+")
-    }
+    /** Указано всё, без чего файл не отправить. */
+    val isReady get() = address.startsWith("https://") && host.isNotEmpty() && file.isNotBlank()
 }
+
+/** С ними приложение работает сразу. */
+val HOSTINGS = listOf(
+    Hosting("TmpFiles", "tmpfiles.org", "https://tmpfiles.org/api/v1/upload", fields = listOf(Param("expire", "3600")), term = "хранит час", limit = 100L * 1024 * 1024),
+    Hosting("Lain", "pomf.lain.la", "https://pomf.lain.la/upload.php", "files[]", term = "срок не указан", limit = 1024L * 1024 * 1024),
+    Hosting(
+        "Litterbox", "litterbox", "https://litterbox.catbox.moe/resources/internals/api.php", "fileToUpload",
+        listOf(Param("reqtype", "fileupload"), Param("time", "1h")), term = "хранит час", limit = 1024L * 1024 * 1024,
+    ),
+)
 
 class Uploader(http: OkHttpClient) {
     private val http = http.newBuilder().callTimeout(1, TimeUnit.HOURS).writeTimeout(1, TimeUnit.MINUTES).readTimeout(1, TimeUnit.MINUTES)
@@ -65,49 +58,36 @@ class Uploader(http: OkHttpClient) {
         .build()
 
     /** Возвращает прямую ссылку на [sound]. */
-    fun upload(sound: File, hosting: Hosting, own: OwnHosting?, onProgress: (Float) -> Unit): String {
+    fun upload(sound: File, hosting: Hosting, onProgress: (Float) -> Unit): String {
         if (sound.length() > hosting.limit) {
             val (size, limit) = listOf(sound.length(), hosting.limit).map { it / 1024 / 1024 }
             throw IOException("Звук занимает $size МБ, а ${hosting.title} принимает до $limit МБ; выбери другой хостинг")
         }
-        // Имя нейтральное: название ролика наружу не уходит.
-        val body = Sending(sound, onProgress)
         val form = MultipartBody.Builder().setType(MultipartBody.FORM)
-        val link = when (hosting) {
-            Hosting.TmpFiles -> {
-                form.addFormDataPart("expire", "3600").addFormDataPart("file", "audio.mp4", body)
-                val reply = send("https://tmpfiles.org/api/v1/upload", form.build())
-                val page = link(reply) { it.jsonObject["data"]!!.jsonObject["url"]!! }
-                directLink(text(Request.Builder().url(page).build())) ?: throw IOException("На странице tmpfiles.org нет ссылки на скачивание")
-            }
-            Hosting.Lain -> {
-                form.addFormDataPart("files[]", "audio.mp4", body)
-                link(send("https://pomf.lain.la/upload.php", form.build())) { it.jsonObject["files"]!!.jsonArray[0].jsonObject["url"]!! }
-            }
-            Hosting.Own -> {
-                if (own == null) throw IOException("Укажи адрес своего хостинга в настройках")
-                own.extra.forEach { (name, value) -> form.addFormDataPart(name, value) }
-                form.addFormDataPart(own.file, "audio.mp4", body)
-                anyLink(send(own.address, form.build(), own.headers)) ?: throw IOException("Хостинг не вернул ссылку")
-            }
+        hosting.fields.forEach { form.addFormDataPart(it.name, it.value) }
+        // Имя нейтральное: название ролика наружу не уходит.
+        form.addFormDataPart(hosting.file, "audio.mp4", Sending(sound, onProgress))
+        val request = Request.Builder().url(hosting.address).post(form.build())
+        hosting.headers.forEach { request.header(it.name, it.value) }
+        val found = anyLink(text(request.build())) ?: throw IOException("Хостинг не вернул ссылку, попробуй другой")
+        // tmpfiles.org отвечает ссылкой на страницу, а файл лежит по другой.
+        val link = if (found.toHttpUrlOrNull()?.host != "tmpfiles.org") found else {
+            directLink(text(Request.Builder().url(found).build())) ?: throw IOException("На странице tmpfiles.org нет ссылки на скачивание")
         }
         check(link)
         return link
     }
 
     /** Отправляет на хостинг заголовок пустого ролика и смотрит, отдаёт ли он его обратно. */
-    fun test(own: OwnHosting) {
+    fun test(hosting: Hosting) {
         val file = File.createTempFile("test", ".mp4")
         try {
             file.writeBytes(byteArrayOf(0, 0, 0, 24) + "ftypmp42".toByteArray() + ByteArray(4) + "mp42isom".toByteArray())
-            upload(file, Hosting.Own, own) {}
+            upload(file, hosting) {}
         } finally {
             file.delete()
         }
     }
-
-    private fun send(address: String, form: RequestBody, headers: List<Pair<String, String>> = emptyList()): String =
-        text(Request.Builder().url(address).post(form).apply { headers.forEach { (name, value) -> header(name, value) } }.build())
 
     private fun text(request: Request): String = http.newCall(request).execute().use { response ->
         if (!response.isSuccessful) throw IOException("Хостинг отказал в загрузке (${response.code}), попробуй другой")
@@ -122,14 +102,6 @@ class Uploader(http: OkHttpClient) {
             }
         }
     }
-}
-
-private fun link(reply: String, find: (JsonElement) -> JsonElement): String = try {
-    find(Json.parseToJsonElement(reply)).jsonPrimitive.content
-} catch (error: SerializationException) {
-    throw IOException("Хостинг ответил не в том формате, попробуй другой", error)
-} catch (error: RuntimeException) {
-    throw IOException("Хостинг не вернул ссылку, попробуй другой", error)
 }
 
 /** Ссылка из ответа любого вида: простым текстом или внутри JSON. Ссылка на сам файл важнее ссылок на страницу и на удаление. */

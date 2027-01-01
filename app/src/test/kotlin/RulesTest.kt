@@ -12,7 +12,6 @@ import app.overdub.storage.Options
 import app.overdub.storage.Place
 import app.overdub.storage.ProxyMode
 import app.overdub.storage.Source
-import app.overdub.translation.Hosting
 import java.io.IOException
 import java.net.Proxy
 import okhttp3.Request
@@ -23,7 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RulesTest {
-    private val options = Options("auto", "ru", 0.15f, Hosting.TmpFiles, subtitles = true, lively = false)
+    private val options = Options("auto", "ru", 0.15f, "TmpFiles", subtitles = true, lively = false)
 
     private fun item(id: Long, batch: Long, index: Int, done: Boolean, status: Status = Status.Done) = Item(
         id, Source.Link("$id"), status = status, options = options, place = Place(batch, index),

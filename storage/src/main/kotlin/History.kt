@@ -1,6 +1,5 @@
 package app.overdub.storage
 
-import app.overdub.translation.Hosting
 import kotlinx.serialization.Serializable
 
 /** Что переводить: ссылка или файл на телефоне. */
@@ -20,7 +19,8 @@ data class Options(
     val to: String,
     /** Громкость оригинала под переводом, от 0 до 1. */
     val volume: Float,
-    val hosting: Hosting,
+    /** Какой хостинг из списка в настройках. */
+    val hosting: String,
     val subtitles: Boolean,
     val lively: Boolean,
 )

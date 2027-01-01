@@ -61,7 +61,7 @@ private fun Screen(engine: Engine) {
     BackHandler(watching != null || state.page != null || state.tab != Tab.Translate) {
         when {
             watching != null -> engine.cinema.close()
-            state.page != null -> engine.open(null)
+            state.page != null -> engine.open(state.page!!.parent)
             else -> engine.open(Tab.Translate)
         }
     }
@@ -76,6 +76,7 @@ private fun Screen(engine: Engine) {
                 Box(Modifier.weight(1f)) {
                     when (state.page) {
                         Page.Settings -> SettingsPage(engine, state)
+                        Page.Hosting -> state.editing?.let { HostingPage(engine, state, it) }
                         Page.Chosen -> ChosenPage(engine, state)
                         null -> when (state.tab) {
                             Tab.Translate -> TranslateTab(engine, state)
@@ -100,7 +101,7 @@ private fun Header(state: State, engine: Engine) {
     ) {
         val page = state.page
         if (page != null) {
-            IconButton(Icon.Back, "Назад", { engine.open(null) }, filled = true)
+            IconButton(Icon.Back, "Назад", { engine.open(page.parent) }, filled = true)
             Text(page.title, weight = FontWeight.SemiBold)
         } else {
             Image(painterResource(R.drawable.logo), null, Modifier.size(32.dp))

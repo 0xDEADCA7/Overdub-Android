@@ -26,20 +26,20 @@ import bitrix.ui.Edge
 import bitrix.ui.Kind
 import bitrix.ui.Text
 
-/** Объясняет, что писать в поле своего хостинга, см. [app.overdub.translation.OwnHosting]. */
+/** Объясняет, где взять команду для [app.overdub.translation.parseCurl]. */
 @Composable
-internal fun HostingHelp(onExample: (String) -> Unit, onClose: () -> Unit) {
+internal fun HostingHelp(onClose: () -> Unit) {
     // У окна своя плотность, без масштаба главного экрана.
     val density = LocalDensity.current
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
         CompositionLocalProvider(LocalDensity provides density) {
             Card(Modifier.padding(Edge)) {
-                Text("Свой хостинг", Modifier.semantics { heading() }, 20.sp, FontWeight.SemiBold)
+                Text("Как добавить хостинг", Modifier.semantics { heading() }, 20.sp, FontWeight.SemiBold)
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(16.dp)) {
                     Part("Зачем это") {
-                        Words("Чтобы перевести твой файл, Яндексу нужна ссылка на него. Поэтому Overdub загружает звук на сайт для файлов, то есть на хостинг. Здесь можно указать свой, если не подходят те, что в списке.")
+                        Words("Чтобы перевести твой файл, Яндексу нужна ссылка на него. Поэтому Overdub загружает звук на сайт для файлов, то есть на хостинг. Если стандартные не подходят, добавь свой.")
                     }
-                    Part("Как подключить") {
+                    Part("Готовой командой") {
                         STEPS.forEachIndexed { index, step ->
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("${index + 1}", Modifier.width(10.dp), color = Bitrix.tokens.muted)
@@ -47,12 +47,11 @@ internal fun HostingHelp(onExample: (String) -> Unit, onClose: () -> Unit) {
                             }
                         }
                     }
-                    Part("Не хочешь искать?") {
-                        Words("Нажми кнопку ниже, и в поле появится готовая команда для сайта litterbox. Загруженный звук он удалит через час.")
+                    Part("Если команды на сайте нет") {
+                        Words("Открой «Конструктор» и перенеси в него данные со страницы «API». Часто хватает одного адреса, а ключ и куки нужны, только если сайт их требует.")
                     }
                 }
-                Button("Вставить готовую команду", { onExample(EXAMPLE) }, Modifier.padding(top = 8.dp).fillMaxWidth(), height = 48.dp)
-                Button("Понятно", onClose, Modifier.fillMaxWidth(), Kind.Main, 48.dp)
+                Button("Понятно", onClose, Modifier.padding(top = 8.dp).fillMaxWidth(), Kind.Main, 48.dp)
             }
         }
     }
@@ -71,7 +70,4 @@ private val STEPS = listOf(
     "На сайте хостинга найди страницу «API»",
     "Скопируй с неё команду загрузки файла, она начинается со слова curl",
     "Вставь команду в поле как есть и нажми «Проверить»",
-    "На главном экране выбери хостинг «Свой»",
 )
-
-private const val EXAMPLE = "curl -F \"reqtype=fileupload\" -F \"time=1h\" -F \"fileToUpload=@file.mp4\" https://litterbox.catbox.moe/resources/internals/api.php"
